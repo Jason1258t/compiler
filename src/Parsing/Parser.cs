@@ -1,4 +1,7 @@
-using Execution;
+using Ast;
+using Ast.Declarations;
+using Ast.Expressions;
+using Ast.Statements;
 
 using Lexing;
 
@@ -6,74 +9,235 @@ namespace Parsing;
 
 /// <summary>
 ///  Синтаксический анализатор языка DotScript, работающий методом рекурсивного спуска.
-///  Выполняет программу по мере разбора: каждый метод разбора правила грамматики
-///  возвращает значение разобранного выражения.
+///  Строит абстрактное синтаксическое дерево (AST) программы: каждый метод разбора
+///  правила грамматики возвращает узел AST.
 /// </summary>
-/// <remarks>
-///  Значение <c>null</c> означает, что выражение не возвращает значения, например вызов <c>print</c>.
-/// </remarks>
 public class Parser
 {
     private readonly Lexer lexer;
-    private readonly Builtins builtins;
     private Token current;
 
-    public Parser(string sourceCode, Builtins builtins)
+    /// <summary>
+    ///  Истина, пока разбирается тело функции: только там допускается инструкция <c>return</c>.
+    /// </summary>
+    private bool isInsideFunction;
+
+    public Parser(string sourceCode)
     {
         lexer = new Lexer(sourceCode);
-        this.builtins = builtins;
         current = new Token(TokenType.EndOfFile);
     }
 
     /// <summary>
-    ///  Разбирает и выполняет программу.
-    ///  program = { statement } ;
+    ///  Разбирает программу.
+    ///  program = { top_level_item } ;
+    ///  top_level_item = function_declaration | statement ;
     /// </summary>
     /// <exception cref="LexicalException">При лексической ошибке.</exception>
     /// <exception cref="SyntaxException">При синтаксической ошибке.</exception>
-    /// <exception cref="RuntimeException">При ошибке выполнения.</exception>
-    public void ParseProgram()
+    public ProgramNode ParseProgram()
     {
         Advance();
+
+        List<FunctionDeclaration> functions = [];
+        List<Statement> statements = [];
         while (current.Type != TokenType.EndOfFile)
         {
-            ParseStatement();
+            if (current.Type == TokenType.Fn)
+            {
+                functions.Add(ParseFunctionDeclaration());
+            }
+            else
+            {
+                statements.Add(ParseStatement());
+            }
         }
+
+        return new ProgramNode(functions, statements);
     }
 
     /// <summary>
-    ///  statement = expression , ";" ;
+    ///  function_declaration = "fn" , identifier , "(" , [ parameter_list ] , ")" , [ ":" , type ] , block ;
     /// </summary>
-    private void ParseStatement()
+    private FunctionDeclaration ParseFunctionDeclaration()
     {
-        ParseExpression();
+        Expect(TokenType.Fn, "fn");
+        string name = ExpectIdentifier("имя функции");
+
+        Expect(TokenType.OpenParenthesis, "(");
+        List<ParameterDeclaration> parameters = current.Type == TokenType.CloseParenthesis ? [] : ParseParameterList();
+        Expect(TokenType.CloseParenthesis, ")");
+
+        DataType? resultType = null;
+        if (current.Type == TokenType.Colon)
+        {
+            Advance();
+            resultType = ParseType();
+        }
+
+        isInsideFunction = true;
+        BlockStatement body = ParseBlock();
+        isInsideFunction = false;
+
+        return new FunctionDeclaration(name, parameters, resultType, body);
+    }
+
+    /// <summary>
+    ///  parameter_list = parameter , { "," , parameter } ;
+    /// </summary>
+    private List<ParameterDeclaration> ParseParameterList()
+    {
+        List<ParameterDeclaration> parameters = [ParseParameter()];
+        while (current.Type == TokenType.Comma)
+        {
+            Advance();
+            parameters.Add(ParseParameter());
+        }
+
+        return parameters;
+    }
+
+    /// <summary>
+    ///  parameter = identifier , ":" , type ;
+    /// </summary>
+    private ParameterDeclaration ParseParameter()
+    {
+        string name = ExpectIdentifier("имя параметра");
+        Expect(TokenType.Colon, ":");
+        DataType type = ParseType();
+
+        return new ParameterDeclaration(name, type);
+    }
+
+    /// <summary>
+    ///  type = "int" ;
+    /// </summary>
+    private DataType ParseType()
+    {
+        Expect(TokenType.Int, "int");
+        return DataType.Int;
+    }
+
+    /// <summary>
+    ///  statement = variable_declaration | return_statement | block | expression_statement ;
+    /// </summary>
+    private Statement ParseStatement()
+    {
+        return current.Type switch
+        {
+            TokenType.Let => ParseVariableDeclaration(),
+            TokenType.Return => ParseReturnStatement(),
+            TokenType.OpenBrace => ParseBlock(),
+            _ => ParseExpressionStatement(),
+        };
+    }
+
+    /// <summary>
+    ///  variable_declaration = "let" , identifier , ":" , type , "=" , expression , ";" ;
+    /// </summary>
+    private DeclarationStatement ParseVariableDeclaration()
+    {
+        Expect(TokenType.Let, "let");
+        string name = ExpectIdentifier("имя переменной");
+        Expect(TokenType.Colon, ":");
+        DataType type = ParseType();
+        Expect(TokenType.Assign, "=");
+        Expression initialValue = ParseExpression();
         Expect(TokenType.Semicolon, ";");
+
+        return new DeclarationStatement(new VariableDeclaration(name, type, initialValue));
     }
 
     /// <summary>
-    ///  expression = additive_expression ;
+    ///  return_statement = "return" , [ expression ] , ";" ;
+    ///  Инструкция допускается только в теле функции.
     /// </summary>
-    private int? ParseExpression()
+    private ReturnStatement ParseReturnStatement()
     {
-        return ParseAdditiveExpression();
+        if (!isInsideFunction)
+        {
+            throw new SyntaxException("инструкция return допускается только в теле функции", current.Line, current.Column);
+        }
+
+        Expect(TokenType.Return, "return");
+        Expression? value = current.Type == TokenType.Semicolon ? null : ParseExpression();
+        Expect(TokenType.Semicolon, ";");
+
+        return new ReturnStatement(value);
+    }
+
+    /// <summary>
+    ///  block = "{" , { statement } , "}" ;
+    /// </summary>
+    private BlockStatement ParseBlock()
+    {
+        Expect(TokenType.OpenBrace, "{");
+        List<Statement> statements = [];
+        while (current.Type is not (TokenType.CloseBrace or TokenType.EndOfFile))
+        {
+            statements.Add(ParseStatement());
+        }
+
+        Expect(TokenType.CloseBrace, "}");
+
+        return new BlockStatement(statements);
+    }
+
+    /// <summary>
+    ///  expression_statement = expression , ";" ;
+    /// </summary>
+    private ExpressionStatement ParseExpressionStatement()
+    {
+        Expression expression = ParseExpression();
+        Expect(TokenType.Semicolon, ";");
+
+        return new ExpressionStatement(expression);
+    }
+
+    /// <summary>
+    ///  expression = assignment_expression ;
+    /// </summary>
+    private Expression ParseExpression()
+    {
+        return ParseAssignmentExpression();
+    }
+
+    /// <summary>
+    ///  assignment_expression = additive_expression , [ "=" , assignment_expression ] ;
+    ///  Левым операндом присваивания может быть только имя переменной.
+    /// </summary>
+    private Expression ParseAssignmentExpression()
+    {
+        Expression left = ParseAdditiveExpression();
+        if (current.Type != TokenType.Assign)
+        {
+            return left;
+        }
+
+        if (left is not VariableAccessExpression variable)
+        {
+            throw new SyntaxException("слева от '=' ожидалось имя переменной", current.Line, current.Column);
+        }
+
+        Advance();
+        Expression value = ParseAssignmentExpression();
+
+        return new AssignmentExpression(variable.Name, value);
     }
 
     /// <summary>
     ///  additive_expression = multiplicative_expression , { ( "+" | "-" ) , multiplicative_expression } ;
     /// </summary>
-    private int? ParseAdditiveExpression()
+    private Expression ParseAdditiveExpression()
     {
-        int? result = ParseMultiplicativeExpression();
+        Expression result = ParseMultiplicativeExpression();
         while (current.Type is TokenType.Plus or TokenType.Minus)
         {
-            int left = RequireValue(result);
-            TokenType operation = current.Type;
+            BinaryOperation operation = current.Type == TokenType.Plus ? BinaryOperation.Add : BinaryOperation.Subtract;
             Advance();
-            int right = RequireValue(ParseMultiplicativeExpression());
+            Expression right = ParseMultiplicativeExpression();
 
-            result = operation == TokenType.Plus
-                ? Arithmetic.Add(left, right)
-                : Arithmetic.Subtract(left, right);
+            result = new BinaryOperationExpression(result, operation, right);
         }
 
         return result;
@@ -82,22 +246,21 @@ public class Parser
     /// <summary>
     ///  multiplicative_expression = unary_expression , { ( "*" | "/" | "%" ) , unary_expression } ;
     /// </summary>
-    private int? ParseMultiplicativeExpression()
+    private Expression ParseMultiplicativeExpression()
     {
-        int? result = ParseUnaryExpression();
+        Expression result = ParseUnaryExpression();
         while (current.Type is TokenType.Multiply or TokenType.Divide or TokenType.Modulo)
         {
-            int left = RequireValue(result);
-            TokenType operation = current.Type;
-            Advance();
-            int right = RequireValue(ParseUnaryExpression());
-
-            result = operation switch
+            BinaryOperation operation = current.Type switch
             {
-                TokenType.Multiply => Arithmetic.Multiply(left, right),
-                TokenType.Divide => Arithmetic.Divide(left, right),
-                _ => Arithmetic.Modulo(left, right),
+                TokenType.Multiply => BinaryOperation.Multiply,
+                TokenType.Divide => BinaryOperation.Divide,
+                _ => BinaryOperation.Modulo,
             };
+            Advance();
+            Expression right = ParseUnaryExpression();
+
+            result = new BinaryOperationExpression(result, operation, right);
         }
 
         return result;
@@ -106,35 +269,39 @@ public class Parser
     /// <summary>
     ///  unary_expression = "-" , unary_expression | primary_expression ;
     /// </summary>
-    private int? ParseUnaryExpression()
+    private Expression ParseUnaryExpression()
     {
         if (current.Type == TokenType.Minus)
         {
             Advance();
-            return Arithmetic.Negate(RequireValue(ParseUnaryExpression()));
+            return new UnaryMinusExpression(ParseUnaryExpression());
         }
 
         return ParsePrimaryExpression();
     }
 
     /// <summary>
-    ///  primary_expression = integer_literal | function_call | "(" , expression , ")" ;
+    ///  primary_expression = integer_literal | identifier , [ call_arguments ] | "(" , expression , ")" ;
     /// </summary>
-    private int? ParsePrimaryExpression()
+    private Expression ParsePrimaryExpression()
     {
         switch (current.Type)
         {
             case TokenType.IntegerLiteral:
                 int value = current.Value!.ToInt();
                 Advance();
-                return value;
+                return new LiteralExpression(value);
 
             case TokenType.Identifier:
-                return ParseFunctionCall();
+                string name = current.Value!.ToString();
+                Advance();
+                return current.Type == TokenType.OpenParenthesis
+                    ? new FunctionCallExpression(name, ParseCallArguments())
+                    : new VariableAccessExpression(name);
 
             case TokenType.OpenParenthesis:
                 Advance();
-                int? result = ParseExpression();
+                Expression result = ParseExpression();
                 Expect(TokenType.CloseParenthesis, ")");
                 return result;
 
@@ -144,41 +311,30 @@ public class Parser
     }
 
     /// <summary>
-    ///  function_call = identifier , "(" , [ argument_list ] , ")" ;
+    ///  call_arguments = "(" , [ argument_list ] , ")" ;
     /// </summary>
-    private int? ParseFunctionCall()
+    private List<Expression> ParseCallArguments()
     {
-        string name = current.Value!.ToString();
-        Advance();
         Expect(TokenType.OpenParenthesis, "(");
-
-        List<int> arguments = current.Type == TokenType.CloseParenthesis ? [] : ParseArgumentList();
+        List<Expression> arguments = current.Type == TokenType.CloseParenthesis ? [] : ParseArgumentList();
         Expect(TokenType.CloseParenthesis, ")");
-
-        return builtins.Call(name, arguments);
-    }
-
-    /// <summary>
-    ///  argument_list = expression , { "," , expression } ;
-    /// </summary>
-    private List<int> ParseArgumentList()
-    {
-        List<int> arguments = [RequireValue(ParseExpression())];
-        while (current.Type == TokenType.Comma)
-        {
-            Advance();
-            arguments.Add(RequireValue(ParseExpression()));
-        }
 
         return arguments;
     }
 
     /// <summary>
-    ///  Проверяет, что выражение вернуло значение, которое можно использовать как операнд.
+    ///  argument_list = expression , { "," , expression } ;
     /// </summary>
-    private static int RequireValue(int? value)
+    private List<Expression> ParseArgumentList()
     {
-        return value ?? throw new RuntimeException("выражение не возвращает значения");
+        List<Expression> arguments = [ParseExpression()];
+        while (current.Type == TokenType.Comma)
+        {
+            Advance();
+            arguments.Add(ParseExpression());
+        }
+
+        return arguments;
     }
 
     /// <summary>
@@ -200,6 +356,23 @@ public class Parser
         }
 
         Advance();
+    }
+
+    /// <summary>
+    ///  Проверяет, что текущая лексема — идентификатор, переходит к следующей лексеме и возвращает имя.
+    /// </summary>
+    /// <param name="expected">Описание ожидаемого имени для сообщения об ошибке.</param>
+    private string ExpectIdentifier(string expected)
+    {
+        if (current.Type != TokenType.Identifier)
+        {
+            throw UnexpectedToken(expected);
+        }
+
+        string name = current.Value!.ToString();
+        Advance();
+
+        return name;
     }
 
     /// <summary>

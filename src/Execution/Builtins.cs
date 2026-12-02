@@ -15,13 +15,21 @@ public class Builtins
         this.environment = environment;
         functions = new Dictionary<string, BuiltinFunction>
         {
-            { "print", new BuiltinFunction(1, Print) },
-            { "println", new BuiltinFunction(1, PrintLine) },
-            { "readInt", new BuiltinFunction(0, ReadInt) },
-            { "abs", new BuiltinFunction(1, arguments => Abs(arguments[0])) },
-            { "min", new BuiltinFunction(2, arguments => Math.Min(arguments[0], arguments[1])) },
-            { "max", new BuiltinFunction(2, arguments => Math.Max(arguments[0], arguments[1])) },
+            { "print", new BuiltinFunction(1, IsVariadic: false, Print) },
+            { "println", new BuiltinFunction(1, IsVariadic: false, PrintLine) },
+            { "readInt", new BuiltinFunction(0, IsVariadic: false, ReadInt) },
+            { "abs", new BuiltinFunction(1, IsVariadic: false, arguments => Abs(arguments[0])) },
+            { "min", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Min()) },
+            { "max", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Max()) },
         };
+    }
+
+    /// <summary>
+    ///  Проверяет, есть ли встроенная функция с указанным именем.
+    /// </summary>
+    public bool Contains(string name)
+    {
+        return functions.ContainsKey(name);
     }
 
     /// <summary>
@@ -36,7 +44,14 @@ public class Builtins
             throw new RuntimeException($"неизвестная функция '{name}'");
         }
 
-        if (arguments.Count != function.ParameterCount)
+        if (function.IsVariadic && arguments.Count < function.ParameterCount)
+        {
+            throw new RuntimeException(
+                $"функция '{name}' ожидает аргументов: не менее {function.ParameterCount}, передано: {arguments.Count}"
+            );
+        }
+
+        if (!function.IsVariadic && arguments.Count != function.ParameterCount)
         {
             throw new RuntimeException(
                 $"функция '{name}' ожидает аргументов: {function.ParameterCount}, передано: {arguments.Count}"
@@ -82,5 +97,8 @@ public class Builtins
     /// <summary>
     ///  Встроенная функция: число параметров и реализация.
     /// </summary>
-    private sealed record BuiltinFunction(int ParameterCount, Func<IReadOnlyList<int>, int?> Body);
+    /// <param name="ParameterCount">Число параметров; для функции с переменным числом аргументов — минимальное.</param>
+    /// <param name="IsVariadic">Принимает ли функция произвольное число аргументов.</param>
+    /// <param name="Body">Реализация функции.</param>
+    private sealed record BuiltinFunction(int ParameterCount, bool IsVariadic, Func<IReadOnlyList<int>, int?> Body);
 }
