@@ -12,5 +12,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Interpreter.Specs/Interpreter.Specs.csproj" />
     <Project Path="tests/Lexing.UnitTests/Lexing.UnitTests.csproj" />
+    <Project Path="tests/Parsing.UnitTests/Parsing.UnitTests.csproj" />
   </Folder>
 </Solution>
