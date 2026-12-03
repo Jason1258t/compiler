@@ -60,9 +60,9 @@ public static class Arithmetic
         {
             return operation();
         }
-        catch (OverflowException)
+        catch (OverflowException exception)
         {
-            throw new RuntimeException("переполнение целого числа");
+            throw new RuntimeException("переполнение целого числа", exception);
         }
     }
 }

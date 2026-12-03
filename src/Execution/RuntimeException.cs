@@ -12,5 +12,10 @@ public class RuntimeException : Exception
         : base($"Ошибка выполнения: {message}")
     {
     }
+
+    public RuntimeException(string message, Exception innerException)
+        : base($"Ошибка выполнения: {message}", innerException)
+    {
+    }
 }
 #pragma warning restore RCS1194
