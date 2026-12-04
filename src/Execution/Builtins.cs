@@ -46,15 +46,13 @@ public class Builtins
 
         if (function.IsVariadic && arguments.Count < function.ParameterCount)
         {
-            throw new RuntimeException(
-                $"функция '{name}' ожидает аргументов: не менее {function.ParameterCount}, передано: {arguments.Count}"
-            );
+            throw new RuntimeException(RuntimeErrors.TooFewArguments(name, function.ParameterCount, arguments.Count));
         }
 
         if (!function.IsVariadic && arguments.Count != function.ParameterCount)
         {
             throw new RuntimeException(
-                $"функция '{name}' ожидает аргументов: {function.ParameterCount}, передано: {arguments.Count}"
+                RuntimeErrors.ArgumentCountMismatch(name, function.ParameterCount, arguments.Count)
             );
         }
 
@@ -63,7 +61,7 @@ public class Builtins
 
     private static int Abs(int value)
     {
-        return value == int.MinValue ? throw new RuntimeException("переполнение целого числа") : Math.Abs(value);
+        return value == int.MinValue ? throw new RuntimeException(RuntimeErrors.IntegerOverflow) : Math.Abs(value);
     }
 
     private static string Format(int value)

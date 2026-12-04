@@ -262,7 +262,7 @@ public class AstEvaluator : IAstVisitor
         if (argumentCount != function.Parameters.Count)
         {
             throw new RuntimeException(
-                $"функция '{function.Name}' ожидает аргументов: {function.Parameters.Count}, передано: {argumentCount}"
+                RuntimeErrors.ArgumentCountMismatch(function.Name, function.Parameters.Count, argumentCount)
             );
         }
 

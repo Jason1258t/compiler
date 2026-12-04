@@ -62,7 +62,7 @@ public static class Arithmetic
         }
         catch (OverflowException exception)
         {
-            throw new RuntimeException("переполнение целого числа", exception);
+            throw new RuntimeException(RuntimeErrors.IntegerOverflow, exception);
         }
     }
 }
