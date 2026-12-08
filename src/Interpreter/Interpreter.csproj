@@ -7,6 +7,7 @@
     <AssemblyName>dotscript</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Ast\Ast.csproj" />
     <ProjectReference Include="..\Execution\Execution.csproj" />
     <ProjectReference Include="..\Lexing\Lexing.csproj" />
     <ProjectReference Include="..\Parsing\Parsing.csproj" />

@@ -26,7 +26,7 @@ public static class Arithmetic
     public static int Divide(int left, int right)
     {
         CheckDivisor(right);
-        return Checked(() => left / right);
+        return Checked(() => checked(left / right));
     }
 
     /// <summary>
@@ -35,7 +35,7 @@ public static class Arithmetic
     public static int Modulo(int left, int right)
     {
         CheckDivisor(right);
-        return Checked(() => left % right);
+        return Checked(() => checked(left % right));
     }
 
     public static int Negate(int value)
@@ -60,9 +60,9 @@ public static class Arithmetic
         {
             return operation();
         }
-        catch (OverflowException)
+        catch (OverflowException exception)
         {
-            throw new RuntimeException("переполнение целого числа");
+            throw new RuntimeException(RuntimeErrors.IntegerOverflow, exception);
         }
     }
 }
