@@ -1,62 +1,45 @@
 using System.Globalization;
 
+using Ast;
+
 namespace Execution;
 
 /// <summary>
-///  Встроенные функции языка DotScript.
+///  Реализация встроенных функций языка DotScript.
+///  Число и типы аргументов проверяются при проверке семантики, поэтому здесь не проверяются.
 /// </summary>
 public class Builtins
 {
     private readonly IEnvironment environment;
-    private readonly Dictionary<string, BuiltinFunction> functions;
+    private readonly Dictionary<string, Func<IReadOnlyList<int>, int?>> functions;
 
     public Builtins(IEnvironment environment)
     {
         this.environment = environment;
-        functions = new Dictionary<string, BuiltinFunction>
+        functions = new Dictionary<string, Func<IReadOnlyList<int>, int?>>
         {
-            { "print", new BuiltinFunction(1, IsVariadic: false, Print) },
-            { "println", new BuiltinFunction(1, IsVariadic: false, PrintLine) },
-            { "readInt", new BuiltinFunction(0, IsVariadic: false, ReadInt) },
-            { "abs", new BuiltinFunction(1, IsVariadic: false, arguments => Abs(arguments[0])) },
-            { "min", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Min()) },
-            { "max", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Max()) },
+            { BuiltinFunctions.Print, Print },
+            { BuiltinFunctions.PrintLine, PrintLine },
+            { BuiltinFunctions.ReadInt, ReadInt },
+            { BuiltinFunctions.Abs, arguments => Abs(arguments[0]) },
+            { BuiltinFunctions.Min, arguments => arguments.Min() },
+            { BuiltinFunctions.Max, arguments => arguments.Max() },
         };
-    }
-
-    /// <summary>
-    ///  Проверяет, есть ли встроенная функция с указанным именем.
-    /// </summary>
-    public bool Contains(string name)
-    {
-        return functions.ContainsKey(name);
     }
 
     /// <summary>
     ///  Вызывает встроенную функцию.
     ///  Возвращает результат функции либо <c>null</c>, если функция не возвращает значения.
     /// </summary>
-    /// <exception cref="RuntimeException">Если функция неизвестна, число аргументов неверно или вызов завершился ошибкой.</exception>
+    /// <exception cref="RuntimeException">Если вызов завершился ошибкой.</exception>
     public int? Call(string name, IReadOnlyList<int> arguments)
     {
-        if (!functions.TryGetValue(name, out BuiltinFunction? function))
+        if (!functions.TryGetValue(name, out Func<IReadOnlyList<int>, int?>? function))
         {
-            throw new RuntimeException($"неизвестная функция '{name}'");
+            throw new InvalidOperationException($"Нет реализации встроенной функции '{name}'");
         }
 
-        if (function.IsVariadic && arguments.Count < function.ParameterCount)
-        {
-            throw new RuntimeException(RuntimeErrors.TooFewArguments(name, function.ParameterCount, arguments.Count));
-        }
-
-        if (!function.IsVariadic && arguments.Count != function.ParameterCount)
-        {
-            throw new RuntimeException(
-                RuntimeErrors.ArgumentCountMismatch(name, function.ParameterCount, arguments.Count)
-            );
-        }
-
-        return function.Body(arguments);
+        return function(arguments);
     }
 
     private static int Abs(int value)
@@ -91,12 +74,4 @@ public class Builtins
 
         return value;
     }
-
-    /// <summary>
-    ///  Встроенная функция: число параметров и реализация.
-    /// </summary>
-    /// <param name="ParameterCount">Число параметров; для функции с переменным числом аргументов — минимальное.</param>
-    /// <param name="IsVariadic">Принимает ли функция произвольное число аргументов.</param>
-    /// <param name="Body">Реализация функции.</param>
-    private sealed record BuiltinFunction(int ParameterCount, bool IsVariadic, Func<IReadOnlyList<int>, int?> Body);
 }

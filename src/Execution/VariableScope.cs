@@ -18,19 +18,19 @@ internal sealed class VariableScope
     /// <summary>
     ///  Объявляет переменную в текущей области видимости.
     /// </summary>
-    /// <exception cref="RuntimeException">Если переменная с таким именем уже объявлена в этой области.</exception>
+    /// <remarks>Повторное объявление исключено проверкой семантики.</remarks>
     public void Define(string name, int value)
     {
         if (!variables.TryAdd(name, value))
         {
-            throw new RuntimeException($"переменная '{name}' уже объявлена");
+            throw new InvalidOperationException($"Переменная '{name}' уже объявлена");
         }
     }
 
     /// <summary>
     ///  Возвращает значение ближайшей видимой переменной с указанным именем.
     /// </summary>
-    /// <exception cref="RuntimeException">Если переменная не объявлена.</exception>
+    /// <remarks>Обращение к необъявленной переменной исключено проверкой семантики.</remarks>
     public int Get(string name)
     {
         return FindDeclaringScope(name).variables[name];
@@ -39,7 +39,7 @@ internal sealed class VariableScope
     /// <summary>
     ///  Присваивает значение ближайшей видимой переменной с указанным именем.
     /// </summary>
-    /// <exception cref="RuntimeException">Если переменная не объявлена.</exception>
+    /// <remarks>Обращение к необъявленной переменной исключено проверкой семантики.</remarks>
     public void Assign(string name, int value)
     {
         FindDeclaringScope(name).variables[name] = value;
@@ -55,6 +55,6 @@ internal sealed class VariableScope
             }
         }
 
-        throw new RuntimeException($"переменная '{name}' не объявлена");
+        throw new InvalidOperationException($"Переменная '{name}' не объявлена");
     }
 }

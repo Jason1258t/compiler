@@ -9,6 +9,8 @@ namespace Execution;
 
 /// <summary>
 ///  Выполняет программу по её AST.
+///  Программа должна пройти проверку семантики: выполнение опирается на вычисленные атрибуты узлов AST
+///  и не повторяет проверки правил семантики.
 ///  Выражения вычисляются стековым методом: узел выражения кладёт своё значение на вершину стека значений,
 ///  а операция снимает со стека значения своих операндов.
 ///  Вызов функции без результата не кладёт значение на стек.
@@ -23,19 +25,9 @@ public class AstEvaluator : IAstVisitor
     private readonly Stack<int> values = [];
 
     /// <summary>
-    ///  Пользовательские функции программы, доступные по имени.
-    /// </summary>
-    private readonly Dictionary<string, FunctionDeclaration> functions = [];
-
-    /// <summary>
     ///  Текущая область видимости переменных.
     /// </summary>
     private VariableScope scope = new(parent: null);
-
-    /// <summary>
-    ///  Выполняемая функция либо <c>null</c>, если выполняются инструкции верхнего уровня.
-    /// </summary>
-    private FunctionDeclaration? currentFunction;
 
     /// <summary>
     ///  Истина после выполнения <c>return</c>, пока не завершится выполняемая функция.
@@ -59,12 +51,7 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(ProgramNode program)
     {
-        // Функции регистрируются до выполнения инструкций, поэтому их можно вызывать до места объявления.
-        foreach (FunctionDeclaration function in program.Functions)
-        {
-            function.Accept(this);
-        }
-
+        // Объявления функций не выполняются: вызов находит функцию по атрибуту, вычисленному при проверке семантики.
         ExecuteStatements(program.Statements);
     }
 
@@ -81,21 +68,21 @@ public class AstEvaluator : IAstVisitor
     public void Visit(AssignmentExpression expression)
     {
         // Присвоенное значение остаётся на стеке как значение выражения присваивания.
-        EvaluateValue(expression.Value);
+        expression.Value.Accept(this);
         scope.Assign(expression.VariableName, values.Peek());
     }
 
     public void Visit(UnaryMinusExpression expression)
     {
-        EvaluateValue(expression.Operand);
+        expression.Operand.Accept(this);
         values.Push(Arithmetic.Negate(values.Pop()));
     }
 
     public void Visit(BinaryOperationExpression expression)
     {
         // Левый операнд вычисляется раньше правого, поэтому правый оказывается на вершине стека.
-        EvaluateValue(expression.Left);
-        EvaluateValue(expression.Right);
+        expression.Left.Accept(this);
+        expression.Right.Accept(this);
         int right = values.Pop();
         int left = values.Pop();
 
@@ -115,26 +102,28 @@ public class AstEvaluator : IAstVisitor
         // Аргументы вычисляются слева направо, поэтому последний аргумент оказывается на вершине стека.
         foreach (Expression argument in expression.Arguments)
         {
-            EvaluateValue(argument);
+            argument.Accept(this);
         }
 
-        if (functions.TryGetValue(expression.Name, out FunctionDeclaration? function))
+        switch (expression.Function)
         {
-            CallFunction(function, expression.Arguments.Count);
-        }
-        else
-        {
-            CallBuiltin(expression.Name, expression.Arguments.Count);
+            case FunctionDeclaration function:
+                CallFunction(function);
+                break;
+            case BuiltinFunction builtin:
+                CallBuiltin(builtin.Name, expression.Arguments.Count);
+                break;
+            default:
+                throw new InvalidOperationException($"Неизвестный вид функции {expression.Function.GetType()}");
         }
     }
 
     public void Visit(ExpressionStatement statement)
     {
-        int depth = values.Count;
         statement.Expression.Accept(this);
 
         // Значение выражения, если оно есть, отбрасывается.
-        if (values.Count > depth)
+        if (statement.Expression.ResultType is not null)
         {
             values.Pop();
         }
@@ -161,27 +150,15 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(ReturnStatement statement)
     {
-        FunctionDeclaration function = currentFunction
-            ?? throw new InvalidOperationException("Инструкция return выполняется вне функции");
-
         // Возвращаемое значение остаётся на стеке до завершения вызова функции.
-        if (statement.Value is not null)
-        {
-            if (function.ResultType is null)
-            {
-                throw new RuntimeException($"функция '{function.Name}' не должна возвращать значение");
-            }
-
-            EvaluateValue(statement.Value);
-        }
-
+        statement.Value?.Accept(this);
         isReturning = true;
     }
 
     public void Visit(VariableDeclaration declaration)
     {
         // Начальное значение вычисляется до объявления, поэтому не видит объявляемую переменную.
-        EvaluateValue(declaration.InitialValue);
+        declaration.InitialValue.Accept(this);
         scope.Define(declaration.Name, values.Pop());
     }
 
@@ -193,32 +170,7 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(FunctionDeclaration declaration)
     {
-        if (builtins.Contains(declaration.Name) || !functions.TryAdd(declaration.Name, declaration))
-        {
-            throw new RuntimeException($"функция '{declaration.Name}' уже объявлена");
-        }
-
-        HashSet<string> parameterNames = [];
-        foreach (ParameterDeclaration parameter in declaration.Parameters)
-        {
-            if (!parameterNames.Add(parameter.Name))
-            {
-                throw new RuntimeException($"параметр '{parameter.Name}' функции '{declaration.Name}' уже объявлен");
-            }
-        }
-    }
-
-    /// <summary>
-    ///  Вычисляет выражение и проверяет, что оно положило значение на стек.
-    /// </summary>
-    private void EvaluateValue(Expression expression)
-    {
-        int depth = values.Count;
-        expression.Accept(this);
-        if (values.Count == depth)
-        {
-            throw new RuntimeException("выражение не возвращает значения");
-        }
+        // Объявление функции ничего не выполняет: тело выполняется при вызове.
     }
 
     /// <summary>
@@ -257,24 +209,15 @@ public class AstEvaluator : IAstVisitor
     ///  Вызывает пользовательскую функцию, значения аргументов которой лежат на стеке.
     ///  Тело функции выполняется в новой области видимости, которая не видит переменные вызывающего кода.
     /// </summary>
-    private void CallFunction(FunctionDeclaration function, int argumentCount)
+    private void CallFunction(FunctionDeclaration function)
     {
-        if (argumentCount != function.Parameters.Count)
-        {
-            throw new RuntimeException(
-                RuntimeErrors.ArgumentCountMismatch(function.Name, function.Parameters.Count, argumentCount)
-            );
-        }
-
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
             throw new RuntimeException("переполнение стека вызовов");
         }
 
         VariableScope callerScope = scope;
-        FunctionDeclaration? callerFunction = currentFunction;
         scope = new VariableScope(parent: null);
-        currentFunction = function;
         try
         {
             // Последний аргумент лежит на вершине стека, поэтому параметры получают значения в обратном порядке.
@@ -284,19 +227,13 @@ public class AstEvaluator : IAstVisitor
             }
 
             // Параметры и переменные тела функции находятся в одной области видимости.
-            int depth = values.Count;
+            // Функция с типом результата всегда завершается инструкцией return, которая оставляет значение на стеке.
             ExecuteStatements(function.Body.Statements);
             isReturning = false;
-
-            if (function.ResultType is not null && values.Count == depth)
-            {
-                throw new RuntimeException($"функция '{function.Name}' завершилась без возврата значения");
-            }
         }
         finally
         {
             scope = callerScope;
-            currentFunction = callerFunction;
         }
     }
 }

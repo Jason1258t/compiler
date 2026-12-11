@@ -5,16 +5,13 @@ namespace Ast.Declarations;
 /// <summary>
 ///  Объявление переменной с типом и обязательным начальным значением.
 /// </summary>
-public sealed class VariableDeclaration : Declaration
+public sealed class VariableDeclaration : AbstractVariableDeclaration
 {
     public VariableDeclaration(string name, DataType type, Expression initialValue)
-        : base(name)
+        : base(name, type)
     {
-        Type = type;
         InitialValue = initialValue;
     }
-
-    public DataType Type { get; }
 
     public Expression InitialValue { get; }
 

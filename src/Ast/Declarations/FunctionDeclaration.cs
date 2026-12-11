@@ -5,7 +5,7 @@ namespace Ast.Declarations;
 /// <summary>
 ///  Объявление пользовательской функции.
 /// </summary>
-public sealed class FunctionDeclaration : Declaration
+public sealed class FunctionDeclaration : AbstractFunctionDeclaration
 {
     public FunctionDeclaration(
         string name,
@@ -13,19 +13,10 @@ public sealed class FunctionDeclaration : Declaration
         DataType? resultType,
         BlockStatement body
     )
-        : base(name)
+        : base(name, parameters, resultType)
     {
-        Parameters = parameters;
-        ResultType = resultType;
         Body = body;
     }
-
-    public IReadOnlyList<ParameterDeclaration> Parameters { get; }
-
-    /// <summary>
-    ///  Тип возвращаемого значения; <c>null</c>, если функция не возвращает значения.
-    /// </summary>
-    public DataType? ResultType { get; }
 
     public BlockStatement Body { get; }
 

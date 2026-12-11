@@ -1,3 +1,6 @@
+using Ast.Attributes;
+using Ast.Declarations;
+
 namespace Ast.Expressions;
 
 /// <summary>
@@ -5,6 +8,8 @@ namespace Ast.Expressions;
 /// </summary>
 public sealed class FunctionCallExpression : Expression
 {
+    private AstAttribute<AbstractFunctionDeclaration> function;
+
     public FunctionCallExpression(string name, IReadOnlyList<Expression> arguments)
     {
         Name = name;
@@ -14,6 +19,16 @@ public sealed class FunctionCallExpression : Expression
     public string Name { get; }
 
     public IReadOnlyList<Expression> Arguments { get; }
+
+    /// <summary>
+    ///  Объявление вызываемой функции: <see cref="FunctionDeclaration"/> либо <see cref="BuiltinFunction"/>.
+    ///  Вычисляется при проверке семантики.
+    /// </summary>
+    public AbstractFunctionDeclaration Function
+    {
+        get => function.Get();
+        set => function.Set(value);
+    }
 
     public override void Accept(IAstVisitor visitor)
     {

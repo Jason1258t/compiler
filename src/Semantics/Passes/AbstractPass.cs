@@ -1,0 +1,99 @@
+using Ast;
+using Ast.Declarations;
+using Ast.Expressions;
+using Ast.Statements;
+
+namespace Semantics.Passes;
+
+/// <summary>
+///  Базовый класс проходов проверки семантики.
+///  По умолчанию обходит все дочерние узлы в порядке их выполнения, ничего не проверяя.
+///  Конкретный проход переопределяет методы нужных узлов: вычисляет атрибуты и проверяет правила.
+/// </summary>
+public abstract class AbstractPass : IAstVisitor
+{
+    public virtual void Visit(ProgramNode program)
+    {
+        foreach (FunctionDeclaration function in program.Functions)
+        {
+            function.Accept(this);
+        }
+
+        VisitAll(program.Statements);
+    }
+
+    public virtual void Visit(LiteralExpression expression)
+    {
+    }
+
+    public virtual void Visit(VariableAccessExpression expression)
+    {
+    }
+
+    public virtual void Visit(AssignmentExpression expression)
+    {
+        expression.Value.Accept(this);
+    }
+
+    public virtual void Visit(UnaryMinusExpression expression)
+    {
+        expression.Operand.Accept(this);
+    }
+
+    public virtual void Visit(BinaryOperationExpression expression)
+    {
+        expression.Left.Accept(this);
+        expression.Right.Accept(this);
+    }
+
+    public virtual void Visit(FunctionCallExpression expression)
+    {
+        VisitAll(expression.Arguments);
+    }
+
+    public virtual void Visit(ExpressionStatement statement)
+    {
+        statement.Expression.Accept(this);
+    }
+
+    public virtual void Visit(DeclarationStatement statement)
+    {
+        statement.Declaration.Accept(this);
+    }
+
+    public virtual void Visit(BlockStatement statement)
+    {
+        VisitAll(statement.Statements);
+    }
+
+    public virtual void Visit(ReturnStatement statement)
+    {
+        statement.Value?.Accept(this);
+    }
+
+    public virtual void Visit(VariableDeclaration declaration)
+    {
+        declaration.InitialValue.Accept(this);
+    }
+
+    public virtual void Visit(ParameterDeclaration declaration)
+    {
+    }
+
+    public virtual void Visit(FunctionDeclaration declaration)
+    {
+        VisitAll(declaration.Parameters);
+        declaration.Body.Accept(this);
+    }
+
+    /// <summary>
+    ///  Обходит узлы по порядку.
+    /// </summary>
+    protected void VisitAll(IEnumerable<AstNode> nodes)
+    {
+        foreach (AstNode node in nodes)
+        {
+            node.Accept(this);
+        }
+    }
+}

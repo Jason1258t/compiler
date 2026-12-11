@@ -1,3 +1,6 @@
+using Ast.Attributes;
+using Ast.Declarations;
+
 namespace Ast.Expressions;
 
 /// <summary>
@@ -5,6 +8,8 @@ namespace Ast.Expressions;
 /// </summary>
 public sealed class AssignmentExpression : Expression
 {
+    private AstAttribute<AbstractVariableDeclaration> variable;
+
     public AssignmentExpression(string variableName, Expression value)
     {
         VariableName = variableName;
@@ -14,6 +19,15 @@ public sealed class AssignmentExpression : Expression
     public string VariableName { get; }
 
     public Expression Value { get; }
+
+    /// <summary>
+    ///  Объявление переменной или параметра, которым присваивается значение. Вычисляется при проверке семантики.
+    /// </summary>
+    public AbstractVariableDeclaration Variable
+    {
+        get => variable.Get();
+        set => variable.Set(value);
+    }
 
     public override void Accept(IAstVisitor visitor)
     {
