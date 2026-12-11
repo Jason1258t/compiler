@@ -71,6 +71,12 @@ public sealed class ResolveNamesPass : AbstractPass
         VisitInScope(new VariableSymbols(variables), () => base.Visit(statement));
     }
 
+    public override void Visit(ForStatement statement)
+    {
+        // Переменная из инициализации видна в условии, шаге и теле цикла, но не после цикла.
+        VisitInScope(new VariableSymbols(variables), () => base.Visit(statement));
+    }
+
     public override void Visit(VariableDeclaration declaration)
     {
         // Выражение инициализации обходится до объявления, поэтому не видит объявляемую переменную.

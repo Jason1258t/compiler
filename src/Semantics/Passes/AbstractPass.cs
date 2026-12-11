@@ -35,7 +35,7 @@ public abstract class AbstractPass : IAstVisitor
         expression.Value.Accept(this);
     }
 
-    public virtual void Visit(UnaryMinusExpression expression)
+    public virtual void Visit(UnaryOperationExpression expression)
     {
         expression.Operand.Accept(this);
     }
@@ -69,6 +69,35 @@ public abstract class AbstractPass : IAstVisitor
     public virtual void Visit(ReturnStatement statement)
     {
         statement.Value?.Accept(this);
+    }
+
+    public virtual void Visit(IfStatement statement)
+    {
+        statement.Condition.Accept(this);
+        statement.ThenBranch.Accept(this);
+        statement.ElseBranch?.Accept(this);
+    }
+
+    public virtual void Visit(WhileStatement statement)
+    {
+        statement.Condition.Accept(this);
+        statement.Body.Accept(this);
+    }
+
+    public virtual void Visit(ForStatement statement)
+    {
+        statement.Initializer?.Accept(this);
+        statement.Condition.Accept(this);
+        statement.Step?.Accept(this);
+        statement.Body.Accept(this);
+    }
+
+    public virtual void Visit(BreakStatement statement)
+    {
+    }
+
+    public virtual void Visit(ContinueStatement statement)
+    {
     }
 
     public virtual void Visit(VariableDeclaration declaration)

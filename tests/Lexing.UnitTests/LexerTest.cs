@@ -217,9 +217,12 @@ public class LexerTest
         return new TheoryData<string, TokenType>
         {
             { "bool", TokenType.Bool },
+            { "break", TokenType.Break },
+            { "continue", TokenType.Continue },
             { "else", TokenType.Else },
             { "false", TokenType.False },
             { "fn", TokenType.Fn },
+            { "for", TokenType.For },
             { "if", TokenType.If },
             { "int", TokenType.Int },
             { "let", TokenType.Let },

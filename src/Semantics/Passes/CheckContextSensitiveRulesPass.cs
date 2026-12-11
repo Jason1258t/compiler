@@ -7,7 +7,8 @@ namespace Semantics.Passes;
 
 /// <summary>
 ///  Проверяет правила, которые зависят от контекста конструкции, но не от типов выражений:
-///  число аргументов вызова, форму инструкции <c>return</c> и завершение функции инструкцией <c>return</c>.
+///  число аргументов вызова, форму инструкции <c>return</c>, завершение функции инструкцией <c>return</c>
+///  и расположение инструкций <c>break</c> и <c>continue</c> внутри цикла.
 ///  Вычисляет атрибут <see cref="Statement.AlwaysReturns"/>.
 /// </summary>
 public sealed class CheckContextSensitiveRulesPass : AbstractPass
@@ -17,23 +18,31 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
     /// </summary>
     private FunctionDeclaration? currentFunction;
 
+    /// <summary>
+    ///  Число циклов, в теле которых находится обходимый узел.
+    /// </summary>
+    private int loopDepth;
+
     public override void Visit(FunctionCallExpression expression)
     {
         base.Visit(expression);
 
-        AbstractFunctionDeclaration function = expression.Function;
-        int expected = function.Parameters.Count;
         int actual = expression.Arguments.Count;
-        if (function is BuiltinFunction { IsVariadic: true })
+        (int expected, bool isVariadic) = expression.Function switch
         {
-            if (actual < expected)
-            {
-                throw new SemanticException(SemanticErrors.TooFewArguments(function.Name, expected, actual));
-            }
+            FunctionDeclaration function => (function.Parameters.Count, false),
+            BuiltinFunction builtin => (builtin.ParameterCount, builtin.IsVariadic),
+            _ => throw new InvalidOperationException($"Неизвестный вид функции {expression.Function.GetType()}"),
+        };
+
+        if (isVariadic && actual < expected)
+        {
+            throw new SemanticException(SemanticErrors.TooFewArguments(expression.Name, expected, actual));
         }
-        else if (actual != expected)
+
+        if (!isVariadic && actual != expected)
         {
-            throw new SemanticException(SemanticErrors.ArgumentCountMismatch(function.Name, expected, actual));
+            throw new SemanticException(SemanticErrors.ArgumentCountMismatch(expression.Name, expected, actual));
         }
     }
 
@@ -53,6 +62,44 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
     {
         base.Visit(statement);
         statement.AlwaysReturns = statement.Statements.Any(nested => nested.AlwaysReturns);
+    }
+
+    public override void Visit(IfStatement statement)
+    {
+        base.Visit(statement);
+        statement.AlwaysReturns = statement.ThenBranch.AlwaysReturns && statement.ElseBranch is { AlwaysReturns: true };
+    }
+
+    public override void Visit(WhileStatement statement)
+    {
+        statement.Condition.Accept(this);
+        VisitLoopBody(statement.Body);
+
+        // Тело цикла может не выполниться ни разу, поэтому цикл не завершает функцию.
+        statement.AlwaysReturns = false;
+    }
+
+    public override void Visit(ForStatement statement)
+    {
+        statement.Initializer?.Accept(this);
+        statement.Condition.Accept(this);
+        statement.Step?.Accept(this);
+        VisitLoopBody(statement.Body);
+        statement.AlwaysReturns = false;
+    }
+
+    public override void Visit(BreakStatement statement)
+    {
+        base.Visit(statement);
+        CheckInsideLoop("break");
+        statement.AlwaysReturns = false;
+    }
+
+    public override void Visit(ContinueStatement statement)
+    {
+        base.Visit(statement);
+        CheckInsideLoop("continue");
+        statement.AlwaysReturns = false;
     }
 
     public override void Visit(ReturnStatement statement)
@@ -91,6 +138,27 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
         if (declaration.ResultType is not null && !declaration.Body.AlwaysReturns)
         {
             throw new SemanticException(SemanticErrors.MissingReturn(declaration.Name));
+        }
+    }
+
+    private void VisitLoopBody(BlockStatement body)
+    {
+        loopDepth++;
+        try
+        {
+            body.Accept(this);
+        }
+        finally
+        {
+            loopDepth--;
+        }
+    }
+
+    private void CheckInsideLoop(string statementName)
+    {
+        if (loopDepth == 0)
+        {
+            throw new SemanticException(SemanticErrors.OutsideLoop(statementName));
         }
     }
 }

@@ -7,7 +7,7 @@ namespace Execution;
 internal sealed class VariableScope
 {
     private readonly VariableScope? parent;
-    private readonly Dictionary<string, int> variables = [];
+    private readonly Dictionary<string, Value> variables = [];
 
     /// <param name="parent">Внешняя область видимости либо <c>null</c> для самой внешней области.</param>
     public VariableScope(VariableScope? parent)
@@ -19,7 +19,7 @@ internal sealed class VariableScope
     ///  Объявляет переменную в текущей области видимости.
     /// </summary>
     /// <remarks>Повторное объявление исключено проверкой семантики.</remarks>
-    public void Define(string name, int value)
+    public void Define(string name, Value value)
     {
         if (!variables.TryAdd(name, value))
         {
@@ -31,7 +31,7 @@ internal sealed class VariableScope
     ///  Возвращает значение ближайшей видимой переменной с указанным именем.
     /// </summary>
     /// <remarks>Обращение к необъявленной переменной исключено проверкой семантики.</remarks>
-    public int Get(string name)
+    public Value Get(string name)
     {
         return FindDeclaringScope(name).variables[name];
     }
@@ -40,7 +40,7 @@ internal sealed class VariableScope
     ///  Присваивает значение ближайшей видимой переменной с указанным именем.
     /// </summary>
     /// <remarks>Обращение к необъявленной переменной исключено проверкой семантики.</remarks>
-    public void Assign(string name, int value)
+    public void Assign(string name, Value value)
     {
         FindDeclaringScope(name).variables[name] = value;
     }

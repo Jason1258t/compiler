@@ -11,19 +11,19 @@ namespace Execution;
 public class Builtins
 {
     private readonly IEnvironment environment;
-    private readonly Dictionary<string, Func<IReadOnlyList<int>, int?>> functions;
+    private readonly Dictionary<string, Func<IReadOnlyList<Value>, Value?>> functions;
 
     public Builtins(IEnvironment environment)
     {
         this.environment = environment;
-        functions = new Dictionary<string, Func<IReadOnlyList<int>, int?>>
+        functions = new Dictionary<string, Func<IReadOnlyList<Value>, Value?>>
         {
             { BuiltinFunctions.Print, Print },
             { BuiltinFunctions.PrintLine, PrintLine },
             { BuiltinFunctions.ReadInt, ReadInt },
             { BuiltinFunctions.Abs, arguments => Abs(arguments[0]) },
-            { BuiltinFunctions.Min, arguments => arguments.Min() },
-            { BuiltinFunctions.Max, arguments => arguments.Max() },
+            { BuiltinFunctions.Min, arguments => Value.FromInt(arguments.Min(argument => argument.AsInt())) },
+            { BuiltinFunctions.Max, arguments => Value.FromInt(arguments.Max(argument => argument.AsInt())) },
         };
     }
 
@@ -32,9 +32,9 @@ public class Builtins
     ///  Возвращает результат функции либо <c>null</c>, если функция не возвращает значения.
     /// </summary>
     /// <exception cref="RuntimeException">Если вызов завершился ошибкой.</exception>
-    public int? Call(string name, IReadOnlyList<int> arguments)
+    public Value? Call(string name, IReadOnlyList<Value> arguments)
     {
-        if (!functions.TryGetValue(name, out Func<IReadOnlyList<int>, int?>? function))
+        if (!functions.TryGetValue(name, out Func<IReadOnlyList<Value>, Value?>? function))
         {
             throw new InvalidOperationException($"Нет реализации встроенной функции '{name}'");
         }
@@ -42,29 +42,27 @@ public class Builtins
         return function(arguments);
     }
 
-    private static int Abs(int value)
+    private static Value Abs(Value value)
     {
-        return value == int.MinValue ? throw new RuntimeException(RuntimeErrors.IntegerOverflow) : Math.Abs(value);
+        int number = value.AsInt();
+        return number == int.MinValue
+            ? throw new RuntimeException(RuntimeErrors.IntegerOverflow)
+            : Value.FromInt(Math.Abs(number));
     }
 
-    private static string Format(int value)
+    private Value? Print(IReadOnlyList<Value> arguments)
     {
-        return value.ToString(CultureInfo.InvariantCulture);
-    }
-
-    private int? Print(IReadOnlyList<int> arguments)
-    {
-        environment.Write(Format(arguments[0]));
+        environment.Write(arguments[0].ToString());
         return null;
     }
 
-    private int? PrintLine(IReadOnlyList<int> arguments)
+    private Value? PrintLine(IReadOnlyList<Value> arguments)
     {
-        environment.Write(Format(arguments[0]) + "\n");
+        environment.Write(arguments[0] + "\n");
         return null;
     }
 
-    private int? ReadInt(IReadOnlyList<int> arguments)
+    private Value? ReadInt(IReadOnlyList<Value> arguments)
     {
         string line = environment.ReadLine() ?? throw new RuntimeException("ввод закончился");
         if (!int.TryParse(line.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
@@ -72,6 +70,6 @@ public class Builtins
             throw new RuntimeException($"строка \"{line}\" не является целым числом");
         }
 
-        return value;
+        return Value.FromInt(value);
     }
 }

@@ -29,7 +29,11 @@ public sealed class AstPrinter : IAstVisitor
 
     public void Visit(LiteralExpression expression)
     {
-        text.Append(expression.Value);
+        text.Append(expression.Value switch
+        {
+            bool flag => flag ? "true" : "false",
+            object value => value,
+        });
     }
 
     public void Visit(VariableAccessExpression expression)
@@ -44,24 +48,16 @@ public sealed class AstPrinter : IAstVisitor
         text.Append(')');
     }
 
-    public void Visit(UnaryMinusExpression expression)
+    public void Visit(UnaryOperationExpression expression)
     {
-        text.Append("(-");
+        text.Append('(').Append(OperationSymbols.Of(expression.Operation));
         expression.Operand.Accept(this);
         text.Append(')');
     }
 
     public void Visit(BinaryOperationExpression expression)
     {
-        string operation = expression.Operation switch
-        {
-            BinaryOperation.Add => "+",
-            BinaryOperation.Subtract => "-",
-            BinaryOperation.Multiply => "*",
-            BinaryOperation.Divide => "/",
-            BinaryOperation.Modulo => "%",
-            _ => throw new ArgumentException($"Неизвестная операция {expression.Operation}", nameof(expression)),
-        };
+        string operation = OperationSymbols.Of(expression.Operation);
 
         text.Append('(');
         expression.Left.Accept(this);
@@ -112,6 +108,59 @@ public sealed class AstPrinter : IAstVisitor
         text.Append(';');
     }
 
+    public void Visit(IfStatement statement)
+    {
+        text.Append("if (");
+        statement.Condition.Accept(this);
+        text.Append(") ");
+        statement.ThenBranch.Accept(this);
+        if (statement.ElseBranch is not null)
+        {
+            text.Append(" else ");
+            statement.ElseBranch.Accept(this);
+        }
+    }
+
+    public void Visit(WhileStatement statement)
+    {
+        text.Append("while (");
+        statement.Condition.Accept(this);
+        text.Append(") ");
+        statement.Body.Accept(this);
+    }
+
+    public void Visit(ForStatement statement)
+    {
+        text.Append("for (");
+        statement.Initializer?.Accept(this);
+        if (statement.Initializer is not ExpressionStatement and not DeclarationStatement { Declaration: VariableDeclaration })
+        {
+            text.Append(';');
+        }
+
+        text.Append(' ');
+        statement.Condition.Accept(this);
+        text.Append(';');
+        if (statement.Step is not null)
+        {
+            text.Append(' ');
+            statement.Step.Accept(this);
+        }
+
+        text.Append(") ");
+        statement.Body.Accept(this);
+    }
+
+    public void Visit(BreakStatement statement)
+    {
+        text.Append("break;");
+    }
+
+    public void Visit(ContinueStatement statement)
+    {
+        text.Append("continue;");
+    }
+
     public void Visit(VariableDeclaration declaration)
     {
         text.Append("let ").Append(declaration.Name).Append(": ").Append(FormatType(declaration.Type)).Append(" = ");
@@ -140,11 +189,7 @@ public sealed class AstPrinter : IAstVisitor
 
     private static string FormatType(DataType type)
     {
-        return type switch
-        {
-            DataType.Int => "int",
-            _ => throw new ArgumentException($"Неизвестный тип {type}", nameof(type)),
-        };
+        return DataTypeNames.Of(type);
     }
 
     private void PrintSeparated(IEnumerable<AstNode> nodes, string separator)

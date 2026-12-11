@@ -86,6 +86,21 @@ public enum TokenType
     While,
 
     /// <summary>
+    ///  Ключевое слово <c>for</c>.
+    /// </summary>
+    For,
+
+    /// <summary>
+    ///  Ключевое слово <c>break</c>.
+    /// </summary>
+    Break,
+
+    /// <summary>
+    ///  Ключевое слово <c>continue</c>.
+    /// </summary>
+    Continue,
+
+    /// <summary>
     ///  Оператор присваивания <c>=</c>.
     /// </summary>
     Assign,

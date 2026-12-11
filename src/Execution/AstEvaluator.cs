@@ -22,7 +22,7 @@ public class AstEvaluator : IAstVisitor
     /// <summary>
     ///  Стек значений: операнды вычисляемых операций, аргументы вызываемых функций и возвращаемые значения.
     /// </summary>
-    private readonly Stack<int> values = [];
+    private readonly Stack<Value> values = [];
 
     /// <summary>
     ///  Текущая область видимости переменных.
@@ -33,6 +33,11 @@ public class AstEvaluator : IAstVisitor
     ///  Истина после выполнения <c>return</c>, пока не завершится выполняемая функция.
     /// </summary>
     private bool isReturning;
+
+    /// <summary>
+    ///  Инструкция break или continue, которая прерывает выполнение тела ближайшего цикла.
+    /// </summary>
+    private LoopJump loopJump;
 
     /// <param name="builtins">Встроенные функции, которым делегируются ввод и вывод.</param>
     public AstEvaluator(Builtins builtins)
@@ -57,7 +62,12 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(LiteralExpression expression)
     {
-        values.Push(expression.Value);
+        values.Push(expression.Value switch
+        {
+            int number => Value.FromInt(number),
+            bool flag => Value.FromBool(flag),
+            _ => throw new InvalidOperationException($"Неизвестный тип литерала {expression.Type}"),
+        });
     }
 
     public void Visit(VariableAccessExpression expression)
@@ -72,28 +82,38 @@ public class AstEvaluator : IAstVisitor
         scope.Assign(expression.VariableName, values.Peek());
     }
 
-    public void Visit(UnaryMinusExpression expression)
+    public void Visit(UnaryOperationExpression expression)
     {
         expression.Operand.Accept(this);
-        values.Push(Arithmetic.Negate(values.Pop()));
+        Value operand = values.Pop();
+
+        values.Push(expression.Operation switch
+        {
+            UnaryOperation.Minus => Value.FromInt(Arithmetic.Negate(operand.AsInt())),
+            UnaryOperation.LogicalNot => Value.FromBool(!operand.AsBool()),
+            _ => throw new InvalidOperationException($"Неизвестная унарная операция {expression.Operation}"),
+        });
     }
 
     public void Visit(BinaryOperationExpression expression)
     {
+        if (expression.Operation is BinaryOperation.LogicalAnd or BinaryOperation.LogicalOr)
+        {
+            EvaluateShortCircuit(expression);
+            return;
+        }
+
         // Левый операнд вычисляется раньше правого, поэтому правый оказывается на вершине стека.
         expression.Left.Accept(this);
         expression.Right.Accept(this);
-        int right = values.Pop();
-        int left = values.Pop();
+        Value right = values.Pop();
+        Value left = values.Pop();
 
         values.Push(expression.Operation switch
         {
-            BinaryOperation.Add => Arithmetic.Add(left, right),
-            BinaryOperation.Subtract => Arithmetic.Subtract(left, right),
-            BinaryOperation.Multiply => Arithmetic.Multiply(left, right),
-            BinaryOperation.Divide => Arithmetic.Divide(left, right),
-            BinaryOperation.Modulo => Arithmetic.Modulo(left, right),
-            _ => throw new InvalidOperationException($"Неизвестная бинарная операция {expression.Operation}"),
+            BinaryOperation.Equal => Value.FromBool(left == right),
+            BinaryOperation.NotEqual => Value.FromBool(left != right),
+            _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });
     }
 
@@ -120,13 +140,7 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(ExpressionStatement statement)
     {
-        statement.Expression.Accept(this);
-
-        // Значение выражения, если оно есть, отбрасывается.
-        if (statement.Expression.ResultType is not null)
-        {
-            values.Pop();
-        }
+        EvaluateAndDiscard(statement.Expression);
     }
 
     public void Visit(DeclarationStatement statement)
@@ -136,16 +150,52 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(BlockStatement statement)
     {
-        VariableScope outerScope = scope;
-        scope = new VariableScope(outerScope);
-        try
+        ExecuteInNestedScope(() => ExecuteStatements(statement.Statements));
+    }
+
+    public void Visit(IfStatement statement)
+    {
+        if (EvaluateCondition(statement.Condition))
         {
-            ExecuteStatements(statement.Statements);
+            statement.ThenBranch.Accept(this);
         }
-        finally
+        else
         {
-            scope = outerScope;
+            statement.ElseBranch?.Accept(this);
         }
+    }
+
+    public void Visit(WhileStatement statement)
+    {
+        while (EvaluateCondition(statement.Condition) && ExecuteLoopBody(statement.Body))
+        {
+        }
+    }
+
+    public void Visit(ForStatement statement)
+    {
+        // Переменная из инициализации объявляется в области видимости цикла.
+        ExecuteInNestedScope(() =>
+        {
+            statement.Initializer?.Accept(this);
+            while (EvaluateCondition(statement.Condition) && ExecuteLoopBody(statement.Body))
+            {
+                if (statement.Step is not null)
+                {
+                    EvaluateAndDiscard(statement.Step);
+                }
+            }
+        });
+    }
+
+    public void Visit(BreakStatement statement)
+    {
+        loopJump = LoopJump.Break;
+    }
+
+    public void Visit(ContinueStatement statement)
+    {
+        loopJump = LoopJump.Continue;
     }
 
     public void Visit(ReturnStatement statement)
@@ -174,6 +224,45 @@ public class AstEvaluator : IAstVisitor
     }
 
     /// <summary>
+    ///  Вычисляет операцию над целыми числами: арифметическую операцию или сравнение.
+    /// </summary>
+    private static Value EvaluateIntegerOperation(BinaryOperation operation, int left, int right)
+    {
+        return operation switch
+        {
+            BinaryOperation.Add => Value.FromInt(Arithmetic.Add(left, right)),
+            BinaryOperation.Subtract => Value.FromInt(Arithmetic.Subtract(left, right)),
+            BinaryOperation.Multiply => Value.FromInt(Arithmetic.Multiply(left, right)),
+            BinaryOperation.Divide => Value.FromInt(Arithmetic.Divide(left, right)),
+            BinaryOperation.Modulo => Value.FromInt(Arithmetic.Modulo(left, right)),
+            BinaryOperation.Less => Value.FromBool(left < right),
+            BinaryOperation.LessOrEqual => Value.FromBool(left <= right),
+            BinaryOperation.Greater => Value.FromBool(left > right),
+            BinaryOperation.GreaterOrEqual => Value.FromBool(left >= right),
+            _ => throw new InvalidOperationException($"Неизвестная бинарная операция {operation}"),
+        };
+    }
+
+    /// <summary>
+    ///  Вычисляет логическую операцию по короткой схеме:
+    ///  правый операнд вычисляется, только если левый операнд не определяет результат.
+    /// </summary>
+    private void EvaluateShortCircuit(BinaryOperationExpression expression)
+    {
+        expression.Left.Accept(this);
+
+        // Результат && известен, если левый операнд ложен, а результат || — если истинен.
+        bool decisiveValue = expression.Operation == BinaryOperation.LogicalOr;
+        if (values.Peek().AsBool() == decisiveValue)
+        {
+            return;
+        }
+
+        values.Pop();
+        expression.Right.Accept(this);
+    }
+
+    /// <summary>
     ///  Выполняет инструкции по порядку, пока не встретится <c>return</c>.
     /// </summary>
     private void ExecuteStatements(IReadOnlyList<Statement> statements)
@@ -181,10 +270,62 @@ public class AstEvaluator : IAstVisitor
         foreach (Statement statement in statements)
         {
             statement.Accept(this);
-            if (isReturning)
+            if (isReturning || loopJump != LoopJump.None)
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    ///  Вычисляет выражение и отбрасывает его значение, если оно есть.
+    /// </summary>
+    private void EvaluateAndDiscard(Expression expression)
+    {
+        expression.Accept(this);
+        if (expression.ResultType is not null)
+        {
+            values.Pop();
+        }
+    }
+
+    /// <summary>
+    ///  Вычисляет условие ветвления или цикла.
+    /// </summary>
+    private bool EvaluateCondition(Expression condition)
+    {
+        condition.Accept(this);
+        return values.Pop().AsBool();
+    }
+
+    /// <summary>
+    ///  Выполняет одну итерацию тела цикла.
+    /// </summary>
+    /// <returns><c>false</c>, если цикл нужно завершить: выполнена инструкция break или return.</returns>
+    private bool ExecuteLoopBody(BlockStatement body)
+    {
+        body.Accept(this);
+
+        bool isBreak = loopJump == LoopJump.Break;
+        loopJump = LoopJump.None;
+
+        return !isBreak && !isReturning;
+    }
+
+    /// <summary>
+    ///  Выполняет действие во вложенной области видимости переменных.
+    /// </summary>
+    private void ExecuteInNestedScope(Action action)
+    {
+        VariableScope outerScope = scope;
+        scope = new VariableScope(outerScope);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            scope = outerScope;
         }
     }
 
@@ -193,13 +334,13 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private void CallBuiltin(string name, int argumentCount)
     {
-        int[] arguments = new int[argumentCount];
+        Value[] arguments = new Value[argumentCount];
         for (int i = argumentCount - 1; i >= 0; i--)
         {
             arguments[i] = values.Pop();
         }
 
-        if (builtins.Call(name, arguments) is int result)
+        if (builtins.Call(name, arguments) is Value result)
         {
             values.Push(result);
         }

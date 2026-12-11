@@ -1,4 +1,5 @@
 using Ast;
+using Ast.Expressions;
 
 namespace Semantics;
 
@@ -55,8 +56,35 @@ public static class SemanticErrors
     /// <param name="actual">Тип выражения либо <c>null</c>, если выражение не возвращает значения.</param>
     public static string TypeMismatch(DataType expected, DataType? actual)
     {
-        string actualText = actual is { } type ? $"значение типа {FormatType(type)}" : "выражение без значения";
-        return $"ожидалось значение типа {FormatType(expected)}, получено {actualText}";
+        string actualText = actual is { } type ? $"значение типа {DataTypeNames.Of(type)}" : "выражение без значения";
+        return $"ожидалось значение типа {DataTypeNames.Of(expected)}, получено {actualText}";
+    }
+
+    /// <summary>
+    ///  Сообщение о выражении без значения там, где нужно значение любого типа.
+    /// </summary>
+    public static string MissingValue()
+    {
+        return "ожидалось значение, получено выражение без значения";
+    }
+
+    public static string InvalidOperand(UnaryOperation operation, DataType operandType)
+    {
+        return $"операция '{OperationSymbols.Of(operation)}' не применима к значению типа {DataTypeNames.Of(operandType)}";
+    }
+
+    public static string InvalidOperands(BinaryOperation operation, DataType leftType, DataType rightType)
+    {
+        return $"операция '{OperationSymbols.Of(operation)}' не применима к значениям типов "
+            + $"{DataTypeNames.Of(leftType)} и {DataTypeNames.Of(rightType)}";
+    }
+
+    /// <summary>
+    ///  Сообщение о вызове встроенной функции, ни один вариант которой не подходит к типам аргументов.
+    /// </summary>
+    public static string NoMatchingVariant(string functionName, IEnumerable<DataType> argumentTypes)
+    {
+        return $"функция '{functionName}' не принимает аргументы типов {string.Join(", ", argumentTypes.Select(DataTypeNames.Of))}";
     }
 
     public static string UnexpectedReturnValue(string functionName)
@@ -66,7 +94,7 @@ public static class SemanticErrors
 
     public static string MissingReturnValue(string functionName, DataType resultType)
     {
-        return $"функция '{functionName}' должна возвращать значение типа {FormatType(resultType)}";
+        return $"функция '{functionName}' должна возвращать значение типа {DataTypeNames.Of(resultType)}";
     }
 
     public static string MissingReturn(string functionName)
@@ -74,17 +102,16 @@ public static class SemanticErrors
         return $"функция '{functionName}' может завершиться без возврата значения";
     }
 
+    /// <summary>
+    ///  Сообщение об инструкции <c>break</c> или <c>continue</c> вне цикла.
+    /// </summary>
+    public static string OutsideLoop(string statementName)
+    {
+        return $"инструкция {statementName} допускается только внутри цикла";
+    }
+
     private static string FormatArgumentCount(string functionName, string expected, int actual)
     {
         return $"функция '{functionName}' ожидает аргументов: {expected}, передано: {actual}";
-    }
-
-    private static string FormatType(DataType type)
-    {
-        return type switch
-        {
-            DataType.Int => "int",
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Неизвестный тип данных"),
-        };
     }
 }

@@ -9,4 +9,9 @@ public enum DataType
     ///  32-битное целое число со знаком.
     /// </summary>
     Int,
+
+    /// <summary>
+    ///  Логическое значение: <c>true</c> или <c>false</c>.
+    /// </summary>
+    Bool,
 }

@@ -71,6 +71,20 @@ public class ParserTest
             { "f();", "f();" },
             { "f(1, g(x), -y);", "f(1, g(x), (-y));" },
             { "max(a = 1, b);", "max((a = 1), b);" },
+            { "true;", "true;" },
+            { "false;", "false;" },
+            { "!x;", "(!x);" },
+            { "!!x;", "(!(!x));" },
+            { "-!x;", "(-(!x));" },
+            { "a < b;", "(a < b);" },
+            { "a + 1 <= b * 2;", "((a + 1) <= (b * 2));" },
+            { "a > b == c >= d;", "((a > b) == (c >= d));" },
+            { "a == b != c;", "((a == b) != c);" },
+            { "a && b || c && d;", "((a && b) || (c && d));" },
+            { "a || b || c;", "((a || b) || c);" },
+            { "a && b && c;", "((a && b) && c);" },
+            { "!a && b == c;", "((!a) && (b == c));" },
+            { "x = a < b || !c;", "(x = ((a < b) || (!c)));" },
         };
     }
 
@@ -80,10 +94,19 @@ public class ParserTest
         {
             { string.Empty, string.Empty },
             { "let x: int = 5;", "let x: int = 5;" },
+            { "let b: bool = true;", "let b: bool = true;" },
             { "let x: int = y = 2 * 3;", "let x: int = (y = (2 * 3));" },
             { "1; 2;", "1; 2;" },
             { "{}", "{ }" },
             { "{ let x: int = 1; { x; } }", "{ let x: int = 1; { x; } }" },
+            { "if (a) { }", "if (a) { }" },
+            { "if (a < b) { x; } else { y; }", "if ((a < b)) { x; } else { y; }" },
+            { "if (a) { } else if (b) { } else { }", "if (a) { } else if (b) { } else { }" },
+            { "if (a) { if (b) { } else { } }", "if (a) { if (b) { } else { } }" },
+            { "while (a) { break; continue; }", "while (a) { break; continue; }" },
+            { "for (let i: int = 0; i < n; i = i + 1) { }", "for (let i: int = 0; (i < n); (i = (i + 1))) { }" },
+            { "for (i = 0; i < n; ) { }", "for ((i = 0); (i < n);) { }" },
+            { "for (; true; ) { }", "for (; true;) { }" },
         };
     }
 
@@ -95,6 +118,7 @@ public class ParserTest
             { "fn f(): int { return 1; }", "fn f(): int { return 1; }" },
             { "fn f(a: int, b: int): int { return a + b; }", "fn f(a: int, b: int): int { return (a + b); }" },
             { "fn f(x: int) { { return; } }", "fn f(x: int) { { return; } }" },
+            { "fn f(a: bool, b: int): bool { return a; }", "fn f(a: bool, b: int): bool { return a; }" },
             { "f(); fn f() {} 1;", "fn f() { } f(); 1;" },
         };
     }
@@ -108,6 +132,9 @@ public class ParserTest
             { "return;", 1, 1 },
             { "fn f() {}\nreturn;", 2, 1 },
             { "fn f() {\n  fn g() {}\n}", 2, 3 },
+            { "if (a)\nx;", 2, 1 },
+            { "for (;;) {}", 1, 7 },
+            { "while (a) {\n  break\n}", 3, 1 },
         };
     }
 }

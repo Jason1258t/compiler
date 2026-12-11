@@ -13,10 +13,19 @@ public sealed class FunctionDeclaration : AbstractFunctionDeclaration
         DataType? resultType,
         BlockStatement body
     )
-        : base(name, parameters, resultType)
+        : base(name)
     {
+        Parameters = parameters;
+        ResultType = resultType;
         Body = body;
     }
+
+    public IReadOnlyList<ParameterDeclaration> Parameters { get; }
+
+    /// <summary>
+    ///  Тип возвращаемого значения; <c>null</c>, если функция не возвращает значения.
+    /// </summary>
+    public DataType? ResultType { get; }
 
     public BlockStatement Body { get; }
 

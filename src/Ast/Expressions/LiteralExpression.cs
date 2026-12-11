@@ -1,16 +1,31 @@
 namespace Ast.Expressions;
 
 /// <summary>
-///  Литерал целого числа.
+///  Литерал: значение, записанное в тексте программы.
 /// </summary>
 public sealed class LiteralExpression : Expression
 {
     public LiteralExpression(int value)
     {
+        Type = DataType.Int;
         Value = value;
     }
 
-    public int Value { get; }
+    public LiteralExpression(bool value)
+    {
+        Type = DataType.Bool;
+        Value = value;
+    }
+
+    /// <summary>
+    ///  Тип литерала.
+    /// </summary>
+    public DataType Type { get; }
+
+    /// <summary>
+    ///  Значение литерала: <see cref="int"/> для <see cref="DataType.Int"/>, <see cref="bool"/> для <see cref="DataType.Bool"/>.
+    /// </summary>
+    public object Value { get; }
 
     public override void Accept(IAstVisitor visitor)
     {

@@ -11,9 +11,12 @@ public class Lexer
     private static readonly Dictionary<string, TokenType> Keywords = new()
     {
         { "bool", TokenType.Bool },
+        { "break", TokenType.Break },
+        { "continue", TokenType.Continue },
         { "else", TokenType.Else },
         { "false", TokenType.False },
         { "fn", TokenType.Fn },
+        { "for", TokenType.For },
         { "if", TokenType.If },
         { "int", TokenType.Int },
         { "let", TokenType.Let },

@@ -19,4 +19,13 @@ internal static class TypeRules
             throw new SemanticException(SemanticErrors.TypeMismatch(expected, expression.ResultType));
         }
     }
+
+    /// <summary>
+    ///  Проверяет, что выражение возвращает значение, и возвращает тип этого значения.
+    /// </summary>
+    /// <exception cref="SemanticException">Если выражение не возвращает значения.</exception>
+    public static DataType ExpectValue(Expression expression)
+    {
+        return expression.ResultType ?? throw new SemanticException(SemanticErrors.MissingValue());
+    }
 }

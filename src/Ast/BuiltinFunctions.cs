@@ -16,11 +16,19 @@ public static class BuiltinFunctions
 
     public static readonly IReadOnlyList<BuiltinFunction> All =
     [
-        new(Print, [new ParameterDeclaration("x", DataType.Int)], resultType: null),
-        new(PrintLine, [new ParameterDeclaration("x", DataType.Int)], resultType: null),
-        new(ReadInt, [], DataType.Int),
-        new(Abs, [new ParameterDeclaration("x", DataType.Int)], DataType.Int),
-        new(Min, [new ParameterDeclaration("x", DataType.Int)], DataType.Int, isVariadic: true),
-        new(Max, [new ParameterDeclaration("x", DataType.Int)], DataType.Int, isVariadic: true),
+        new(Print, [Procedure(DataType.Int), Procedure(DataType.Bool)]),
+        new(PrintLine, [Procedure(DataType.Int), Procedure(DataType.Bool)]),
+        new(ReadInt, [new BuiltinFunctionVariant([], DataType.Int)]),
+        new(Abs, [new BuiltinFunctionVariant([DataType.Int], DataType.Int)]),
+        new(Min, [new BuiltinFunctionVariant([DataType.Int], DataType.Int)], isVariadic: true),
+        new(Max, [new BuiltinFunctionVariant([DataType.Int], DataType.Int)], isVariadic: true),
     ];
+
+    /// <summary>
+    ///  Вариант функции с одним параметром, которая не возвращает значения.
+    /// </summary>
+    private static BuiltinFunctionVariant Procedure(DataType parameterType)
+    {
+        return new BuiltinFunctionVariant([parameterType], ResultType: null);
+    }
 }
