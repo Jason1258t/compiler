@@ -66,7 +66,7 @@ public sealed class ResolveTypesPass : AbstractPass
     {
         return (operation, operandType) switch
         {
-            (UnaryOperation.Minus, DataType.Int) => DataType.Int,
+            (UnaryOperation.Minus, DataType.Int or DataType.Float) => operandType,
             (UnaryOperation.LogicalNot, DataType.Bool) => DataType.Bool,
             _ => null,
         };
@@ -77,13 +77,15 @@ public sealed class ResolveTypesPass : AbstractPass
     /// </summary>
     private static DataType? GetResultType(BinaryOperation operation, DataType leftType, DataType rightType)
     {
+        bool areSameNumeric = leftType == rightType && leftType is DataType.Int or DataType.Float;
         return operation switch
         {
-            BinaryOperation.Add or BinaryOperation.Subtract or BinaryOperation.Multiply
-                or BinaryOperation.Divide or BinaryOperation.Modulo
+            BinaryOperation.Add or BinaryOperation.Subtract or BinaryOperation.Multiply or BinaryOperation.Divide
+                when areSameNumeric => leftType,
+            BinaryOperation.Modulo
                 when leftType == DataType.Int && rightType == DataType.Int => DataType.Int,
             BinaryOperation.Less or BinaryOperation.LessOrEqual or BinaryOperation.Greater or BinaryOperation.GreaterOrEqual
-                when leftType == DataType.Int && rightType == DataType.Int => DataType.Bool,
+                when areSameNumeric => DataType.Bool,
             BinaryOperation.Equal or BinaryOperation.NotEqual
                 when leftType == rightType => DataType.Bool,
             BinaryOperation.LogicalAnd or BinaryOperation.LogicalOr

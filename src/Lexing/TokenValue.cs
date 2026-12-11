@@ -17,6 +17,11 @@ public sealed record TokenValue
         this.value = value;
     }
 
+    public TokenValue(double value)
+    {
+        this.value = value;
+    }
+
     /// <summary>
     ///  Возвращает значение как целое число.
     /// </summary>
@@ -31,6 +36,19 @@ public sealed record TokenValue
     }
 
     /// <summary>
+    ///  Возвращает значение как число с плавающей точкой.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Если значение не является числом с плавающей точкой.</exception>
+    public double ToDouble()
+    {
+        return value switch
+        {
+            double d => d,
+            _ => throw new InvalidOperationException($"Значение \"{value}\" не является числом с плавающей точкой"),
+        };
+    }
+
+    /// <summary>
     ///  Возвращает значение как строку.
     /// </summary>
     public override string ToString()
@@ -39,6 +57,7 @@ public sealed record TokenValue
         {
             string s => s,
             int i => i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            double d => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
             _ => throw new InvalidOperationException($"Неизвестный тип значения {value.GetType()}"),
         };
     }

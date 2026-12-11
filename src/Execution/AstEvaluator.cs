@@ -65,6 +65,7 @@ public class AstEvaluator : IAstVisitor
         values.Push(expression.Value switch
         {
             int number => Value.FromInt(number),
+            double number => Value.FromFloat(number),
             bool flag => Value.FromBool(flag),
             _ => throw new InvalidOperationException($"Неизвестный тип литерала {expression.Type}"),
         });
@@ -89,6 +90,7 @@ public class AstEvaluator : IAstVisitor
 
         values.Push(expression.Operation switch
         {
+            UnaryOperation.Minus when operand.Type == DataType.Float => Value.FromFloat(-operand.AsFloat()),
             UnaryOperation.Minus => Value.FromInt(Arithmetic.Negate(operand.AsInt())),
             UnaryOperation.LogicalNot => Value.FromBool(!operand.AsBool()),
             _ => throw new InvalidOperationException($"Неизвестная унарная операция {expression.Operation}"),
@@ -113,6 +115,7 @@ public class AstEvaluator : IAstVisitor
         {
             BinaryOperation.Equal => Value.FromBool(left == right),
             BinaryOperation.NotEqual => Value.FromBool(left != right),
+            _ when left.Type == DataType.Float => EvaluateFloatOperation(expression.Operation, left.AsFloat(), right.AsFloat()),
             _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });
     }
@@ -240,6 +243,25 @@ public class AstEvaluator : IAstVisitor
             BinaryOperation.Greater => Value.FromBool(left > right),
             BinaryOperation.GreaterOrEqual => Value.FromBool(left >= right),
             _ => throw new InvalidOperationException($"Неизвестная бинарная операция {operation}"),
+        };
+    }
+
+    /// <summary>
+    ///  Вычисляет операцию над числами с плавающей точкой: арифметическую операцию или сравнение.
+    /// </summary>
+    private static Value EvaluateFloatOperation(BinaryOperation operation, double left, double right)
+    {
+        return operation switch
+        {
+            BinaryOperation.Add => Value.FromFloat(FloatArithmetic.Add(left, right)),
+            BinaryOperation.Subtract => Value.FromFloat(FloatArithmetic.Subtract(left, right)),
+            BinaryOperation.Multiply => Value.FromFloat(FloatArithmetic.Multiply(left, right)),
+            BinaryOperation.Divide => Value.FromFloat(FloatArithmetic.Divide(left, right)),
+            BinaryOperation.Less => Value.FromBool(left < right),
+            BinaryOperation.LessOrEqual => Value.FromBool(left <= right),
+            BinaryOperation.Greater => Value.FromBool(left > right),
+            BinaryOperation.GreaterOrEqual => Value.FromBool(left >= right),
+            _ => throw new InvalidOperationException($"Операция {operation} не применима к числам с плавающей точкой"),
         };
     }
 

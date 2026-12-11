@@ -20,6 +20,11 @@ public static class Tokens
         return new Token(TokenType.IntegerLiteral, new TokenValue(value));
     }
 
+    public static Token Float(double value)
+    {
+        return new Token(TokenType.FloatLiteral, new TokenValue(value));
+    }
+
     public static Token String(string value)
     {
         return new Token(TokenType.StringLiteral, new TokenValue(value));

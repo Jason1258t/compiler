@@ -21,6 +21,11 @@ public enum TokenType
     IntegerLiteral,
 
     /// <summary>
+    ///  Литерал числа с плавающей точкой.
+    /// </summary>
+    FloatLiteral,
+
+    /// <summary>
     ///  Литерал строки.
     /// </summary>
     StringLiteral,
@@ -84,6 +89,11 @@ public enum TokenType
     ///  Ключевое слово <c>while</c>.
     /// </summary>
     While,
+
+    /// <summary>
+    ///  Ключевое слово <c>float</c> — тип чисел с плавающей точкой.
+    /// </summary>
+    Float,
 
     /// <summary>
     ///  Ключевое слово <c>for</c>.

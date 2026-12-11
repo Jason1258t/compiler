@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Lexing;
@@ -15,6 +16,7 @@ public class Lexer
         { "continue", TokenType.Continue },
         { "else", TokenType.Else },
         { "false", TokenType.False },
+        { "float", TokenType.Float },
         { "fn", TokenType.Fn },
         { "for", TokenType.For },
         { "if", TokenType.If },
@@ -85,7 +87,7 @@ public class Lexer
 
         if (char.IsAsciiDigit(c))
         {
-            return ParseIntegerLiteral();
+            return ParseNumberLiteral();
         }
 
         if (c == '"')
@@ -196,32 +198,62 @@ public class Lexer
     }
 
     /// <summary>
-    ///  Распознаёт литерал целого числа, проверяя, что значение не превышает <see cref="int.MaxValue"/>.
+    ///  Распознаёт литерал целого числа или числа с плавающей точкой.
+    ///  Литерал числа с плавающей точкой содержит точку, после которой следует хотя бы одна цифра.
     /// </summary>
-    private Token ParseIntegerLiteral()
+    private Token ParseNumberLiteral()
     {
         int line = scanner.Line;
         int column = scanner.Column;
 
-        long value = 0;
-        bool isOverflow = false;
-        while (char.IsAsciiDigit(scanner.Peek()))
+        StringBuilder digits = new();
+        ReadDigits(digits);
+        if (scanner.Peek() != '.' || !char.IsAsciiDigit(scanner.Peek(1)))
         {
-            if (!isOverflow)
-            {
-                value = (value * 10) + (scanner.Peek() - '0');
-                isOverflow = value > int.MaxValue;
-            }
-
-            scanner.Advance();
+            return CreateIntegerLiteral(digits.ToString(), line, column);
         }
 
-        if (isOverflow)
+        digits.Append('.');
+        scanner.Advance();
+        ReadDigits(digits);
+
+        double value = double.Parse(digits.ToString(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
+        if (double.IsInfinity(value))
         {
-            throw new LexicalException($"литерал целого числа превышает {int.MaxValue}", line, column);
+            throw new LexicalException("литерал числа с плавающей точкой превышает наибольшее значение float", line, column);
+        }
+
+        return new Token(TokenType.FloatLiteral, new TokenValue(value));
+    }
+
+    /// <summary>
+    ///  Создаёт лексему литерала целого числа, проверяя, что значение не превышает <see cref="int.MaxValue"/>.
+    /// </summary>
+    private static Token CreateIntegerLiteral(string digits, int line, int column)
+    {
+        long value = 0;
+        foreach (char digit in digits)
+        {
+            value = (value * 10) + (digit - '0');
+            if (value > int.MaxValue)
+            {
+                throw new LexicalException($"литерал целого числа превышает {int.MaxValue}", line, column);
+            }
         }
 
         return new Token(TokenType.IntegerLiteral, new TokenValue((int)value));
+    }
+
+    /// <summary>
+    ///  Читает последовательность десятичных цифр.
+    /// </summary>
+    private void ReadDigits(StringBuilder digits)
+    {
+        while (char.IsAsciiDigit(scanner.Peek()))
+        {
+            digits.Append(scanner.Peek());
+            scanner.Advance();
+        }
     }
 
     /// <summary>

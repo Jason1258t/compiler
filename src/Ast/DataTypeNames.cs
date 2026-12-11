@@ -10,6 +10,7 @@ public static class DataTypeNames
         return type switch
         {
             DataType.Int => "int",
+            DataType.Float => "float",
             DataType.Bool => "bool",
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Неизвестный тип данных"),
         };

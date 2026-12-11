@@ -47,7 +47,7 @@ public static class Arithmetic
     {
         if (divisor == 0)
         {
-            throw new RuntimeException("деление на ноль");
+            throw new RuntimeException(RuntimeErrors.DivisionByZero);
         }
     }
 

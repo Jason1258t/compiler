@@ -11,6 +11,11 @@ public enum DataType
     Int,
 
     /// <summary>
+    ///  64-битное число с плавающей точкой IEEE 754.
+    /// </summary>
+    Float,
+
+    /// <summary>
     ///  Логическое значение: <c>true</c> или <c>false</c>.
     /// </summary>
     Bool,

@@ -61,6 +61,15 @@ public class LexerTest
     }
 
     [Theory]
+    [MemberData(nameof(GetFloatLiteralsData))]
+    public void Can_tokenize_float_literals(string code, List<Token> expected)
+    {
+        List<Token> actual = Lexer.Tokenize(code);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
     [MemberData(nameof(GetStringLiteralsData))]
     public void Can_tokenize_string_literals(string code, List<Token> expected)
     {
@@ -221,6 +230,7 @@ public class LexerTest
             { "continue", TokenType.Continue },
             { "else", TokenType.Else },
             { "false", TokenType.False },
+            { "float", TokenType.Float },
             { "fn", TokenType.Fn },
             { "for", TokenType.For },
             { "if", TokenType.If },
@@ -280,7 +290,12 @@ public class LexerTest
             { "||||", [Of(TokenType.Or), Of(TokenType.Or)] },
             { "a.b.c", [Identifier("a"), Of(TokenType.Dot), Identifier("b"), Of(TokenType.Dot), Identifier("c")] },
             { "x--1", [Identifier("x"), Of(TokenType.Minus), Of(TokenType.Minus), Integer(1)] },
-            { "1.5", [Integer(1), Of(TokenType.Dot), Integer(5)] },
+            { "1.5", [Float(1.5)] },
+            { "1.", [Integer(1), Of(TokenType.Dot)] },
+            { ".5", [Of(TokenType.Dot), Integer(5)] },
+            { "1.5.2", [Float(1.5), Of(TokenType.Dot), Integer(2)] },
+            { "1..2", [Integer(1), Of(TokenType.Dot), Of(TokenType.Dot), Integer(2)] },
+            { "1.x", [Integer(1), Of(TokenType.Dot), Identifier("x")] },
             { "a/b", [Identifier("a"), Of(TokenType.Divide), Identifier("b")] },
         };
     }
@@ -358,6 +373,27 @@ public class LexerTest
             // Несколько литералов подряд.
             { "1 2 3", [Integer(1), Integer(2), Integer(3)] },
             { "1;", [Integer(1), Of(TokenType.Semicolon)] },
+        };
+    }
+
+    public static TheoryData<string, List<Token>> GetFloatLiteralsData()
+    {
+        return new TheoryData<string, List<Token>>
+        {
+            { "0.0", [Float(0.0)] },
+            { "1.5", [Float(1.5)] },
+            { "3.14159", [Float(3.14159)] },
+            { "007.50", [Float(7.5)] },
+            { "0.1", [Float(0.1)] },
+
+            // Целая часть литерала может превышать 2147483647.
+            { "2147483648.0", [Float(2147483648.0)] },
+            { "99999999999999999999.5", [Float(99999999999999999999.5)] },
+
+            // Знак не входит в литерал.
+            { "-2.5", [Of(TokenType.Minus), Float(2.5)] },
+            { "1.5+2.5", [Float(1.5), Of(TokenType.Plus), Float(2.5)] },
+            { "1.5 2", [Float(1.5), Integer(2)] },
         };
     }
 
@@ -484,6 +520,9 @@ public class LexerTest
             { "2147483648", 1, 1, integerOverflow },
             { "x = 99999999999999999999;", 1, 5, integerOverflow },
             { "-2147483648", 1, 2, integerOverflow },
+
+            // Литерал числа с плавающей точкой больше наибольшего значения float.
+            { "x = " + new string('9', 400) + ".0;", 1, 5, "литерал числа с плавающей точкой превышает наибольшее значение float" },
 
             // Литерал строки без закрывающей кавычки.
             { "\"", 1, 1, unclosedString },
