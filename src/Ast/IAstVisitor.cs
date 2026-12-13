@@ -17,7 +17,7 @@ public interface IAstVisitor
 
     void Visit(AssignmentExpression expression);
 
-    void Visit(UnaryMinusExpression expression);
+    void Visit(UnaryOperationExpression expression);
 
     void Visit(BinaryOperationExpression expression);
 
@@ -30,6 +30,16 @@ public interface IAstVisitor
     void Visit(BlockStatement statement);
 
     void Visit(ReturnStatement statement);
+
+    void Visit(IfStatement statement);
+
+    void Visit(WhileStatement statement);
+
+    void Visit(ForStatement statement);
+
+    void Visit(BreakStatement statement);
+
+    void Visit(ContinueStatement statement);
 
     void Visit(VariableDeclaration declaration);
 

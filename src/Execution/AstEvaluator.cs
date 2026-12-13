@@ -9,6 +9,8 @@ namespace Execution;
 
 /// <summary>
 ///  Выполняет программу по её AST.
+///  Программа должна пройти проверку семантики: выполнение опирается на вычисленные атрибуты узлов AST
+///  и не повторяет проверки правил семантики.
 ///  Выражения вычисляются стековым методом: узел выражения кладёт своё значение на вершину стека значений,
 ///  а операция снимает со стека значения своих операндов.
 ///  Вызов функции без результата не кладёт значение на стек.
@@ -20,12 +22,7 @@ public class AstEvaluator : IAstVisitor
     /// <summary>
     ///  Стек значений: операнды вычисляемых операций, аргументы вызываемых функций и возвращаемые значения.
     /// </summary>
-    private readonly Stack<int> values = [];
-
-    /// <summary>
-    ///  Пользовательские функции программы, доступные по имени.
-    /// </summary>
-    private readonly Dictionary<string, FunctionDeclaration> functions = [];
+    private readonly Stack<Value> values = [];
 
     /// <summary>
     ///  Текущая область видимости переменных.
@@ -33,14 +30,14 @@ public class AstEvaluator : IAstVisitor
     private VariableScope scope = new(parent: null);
 
     /// <summary>
-    ///  Выполняемая функция либо <c>null</c>, если выполняются инструкции верхнего уровня.
-    /// </summary>
-    private FunctionDeclaration? currentFunction;
-
-    /// <summary>
     ///  Истина после выполнения <c>return</c>, пока не завершится выполняемая функция.
     /// </summary>
     private bool isReturning;
+
+    /// <summary>
+    ///  Инструкция break или continue, которая прерывает выполнение тела ближайшего цикла.
+    /// </summary>
+    private LoopJump loopJump;
 
     /// <param name="builtins">Встроенные функции, которым делегируются ввод и вывод.</param>
     public AstEvaluator(Builtins builtins)
@@ -59,18 +56,19 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(ProgramNode program)
     {
-        // Функции регистрируются до выполнения инструкций, поэтому их можно вызывать до места объявления.
-        foreach (FunctionDeclaration function in program.Functions)
-        {
-            function.Accept(this);
-        }
-
+        // Объявления функций не выполняются: вызов находит функцию по атрибуту, вычисленному при проверке семантики.
         ExecuteStatements(program.Statements);
     }
 
     public void Visit(LiteralExpression expression)
     {
-        values.Push(expression.Value);
+        values.Push(expression.Value switch
+        {
+            int number => Value.FromInt(number),
+            double number => Value.FromFloat(number),
+            bool flag => Value.FromBool(flag),
+            _ => throw new InvalidOperationException($"Неизвестный тип литерала {expression.Type}"),
+        });
     }
 
     public void Visit(VariableAccessExpression expression)
@@ -81,32 +79,44 @@ public class AstEvaluator : IAstVisitor
     public void Visit(AssignmentExpression expression)
     {
         // Присвоенное значение остаётся на стеке как значение выражения присваивания.
-        EvaluateValue(expression.Value);
+        expression.Value.Accept(this);
         scope.Assign(expression.VariableName, values.Peek());
     }
 
-    public void Visit(UnaryMinusExpression expression)
+    public void Visit(UnaryOperationExpression expression)
     {
-        EvaluateValue(expression.Operand);
-        values.Push(Arithmetic.Negate(values.Pop()));
+        expression.Operand.Accept(this);
+        Value operand = values.Pop();
+
+        values.Push(expression.Operation switch
+        {
+            UnaryOperation.Minus when operand.Type == DataType.Float => Value.FromFloat(-operand.AsFloat()),
+            UnaryOperation.Minus => Value.FromInt(Arithmetic.Negate(operand.AsInt())),
+            UnaryOperation.LogicalNot => Value.FromBool(!operand.AsBool()),
+            _ => throw new InvalidOperationException($"Неизвестная унарная операция {expression.Operation}"),
+        });
     }
 
     public void Visit(BinaryOperationExpression expression)
     {
+        if (expression.Operation is BinaryOperation.LogicalAnd or BinaryOperation.LogicalOr)
+        {
+            EvaluateShortCircuit(expression);
+            return;
+        }
+
         // Левый операнд вычисляется раньше правого, поэтому правый оказывается на вершине стека.
-        EvaluateValue(expression.Left);
-        EvaluateValue(expression.Right);
-        int right = values.Pop();
-        int left = values.Pop();
+        expression.Left.Accept(this);
+        expression.Right.Accept(this);
+        Value right = values.Pop();
+        Value left = values.Pop();
 
         values.Push(expression.Operation switch
         {
-            BinaryOperation.Add => Arithmetic.Add(left, right),
-            BinaryOperation.Subtract => Arithmetic.Subtract(left, right),
-            BinaryOperation.Multiply => Arithmetic.Multiply(left, right),
-            BinaryOperation.Divide => Arithmetic.Divide(left, right),
-            BinaryOperation.Modulo => Arithmetic.Modulo(left, right),
-            _ => throw new InvalidOperationException($"Неизвестная бинарная операция {expression.Operation}"),
+            BinaryOperation.Equal => Value.FromBool(left == right),
+            BinaryOperation.NotEqual => Value.FromBool(left != right),
+            _ when left.Type == DataType.Float => EvaluateFloatOperation(expression.Operation, left.AsFloat(), right.AsFloat()),
+            _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });
     }
 
@@ -115,29 +125,25 @@ public class AstEvaluator : IAstVisitor
         // Аргументы вычисляются слева направо, поэтому последний аргумент оказывается на вершине стека.
         foreach (Expression argument in expression.Arguments)
         {
-            EvaluateValue(argument);
+            argument.Accept(this);
         }
 
-        if (functions.TryGetValue(expression.Name, out FunctionDeclaration? function))
+        switch (expression.Function)
         {
-            CallFunction(function, expression.Arguments.Count);
-        }
-        else
-        {
-            CallBuiltin(expression.Name, expression.Arguments.Count);
+            case FunctionDeclaration function:
+                CallFunction(function);
+                break;
+            case BuiltinFunction builtin:
+                CallBuiltin(builtin.Name, expression.Arguments.Count);
+                break;
+            default:
+                throw new InvalidOperationException($"Неизвестный вид функции {expression.Function.GetType()}");
         }
     }
 
     public void Visit(ExpressionStatement statement)
     {
-        int depth = values.Count;
-        statement.Expression.Accept(this);
-
-        // Значение выражения, если оно есть, отбрасывается.
-        if (values.Count > depth)
-        {
-            values.Pop();
-        }
+        EvaluateAndDiscard(statement.Expression);
     }
 
     public void Visit(DeclarationStatement statement)
@@ -147,41 +153,65 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(BlockStatement statement)
     {
-        VariableScope outerScope = scope;
-        scope = new VariableScope(outerScope);
-        try
+        ExecuteInNestedScope(() => ExecuteStatements(statement.Statements));
+    }
+
+    public void Visit(IfStatement statement)
+    {
+        if (EvaluateCondition(statement.Condition))
         {
-            ExecuteStatements(statement.Statements);
+            statement.ThenBranch.Accept(this);
         }
-        finally
+        else
         {
-            scope = outerScope;
+            statement.ElseBranch?.Accept(this);
         }
+    }
+
+    public void Visit(WhileStatement statement)
+    {
+        while (EvaluateCondition(statement.Condition) && ExecuteLoopBody(statement.Body))
+        {
+        }
+    }
+
+    public void Visit(ForStatement statement)
+    {
+        // Переменная из инициализации объявляется в области видимости цикла.
+        ExecuteInNestedScope(() =>
+        {
+            statement.Initializer?.Accept(this);
+            while (EvaluateCondition(statement.Condition) && ExecuteLoopBody(statement.Body))
+            {
+                if (statement.Step is not null)
+                {
+                    EvaluateAndDiscard(statement.Step);
+                }
+            }
+        });
+    }
+
+    public void Visit(BreakStatement statement)
+    {
+        loopJump = LoopJump.Break;
+    }
+
+    public void Visit(ContinueStatement statement)
+    {
+        loopJump = LoopJump.Continue;
     }
 
     public void Visit(ReturnStatement statement)
     {
-        FunctionDeclaration function = currentFunction
-            ?? throw new InvalidOperationException("Инструкция return выполняется вне функции");
-
         // Возвращаемое значение остаётся на стеке до завершения вызова функции.
-        if (statement.Value is not null)
-        {
-            if (function.ResultType is null)
-            {
-                throw new RuntimeException($"функция '{function.Name}' не должна возвращать значение");
-            }
-
-            EvaluateValue(statement.Value);
-        }
-
+        statement.Value?.Accept(this);
         isReturning = true;
     }
 
     public void Visit(VariableDeclaration declaration)
     {
         // Начальное значение вычисляется до объявления, поэтому не видит объявляемую переменную.
-        EvaluateValue(declaration.InitialValue);
+        declaration.InitialValue.Accept(this);
         scope.Define(declaration.Name, values.Pop());
     }
 
@@ -193,32 +223,65 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(FunctionDeclaration declaration)
     {
-        if (builtins.Contains(declaration.Name) || !functions.TryAdd(declaration.Name, declaration))
-        {
-            throw new RuntimeException($"функция '{declaration.Name}' уже объявлена");
-        }
-
-        HashSet<string> parameterNames = [];
-        foreach (ParameterDeclaration parameter in declaration.Parameters)
-        {
-            if (!parameterNames.Add(parameter.Name))
-            {
-                throw new RuntimeException($"параметр '{parameter.Name}' функции '{declaration.Name}' уже объявлен");
-            }
-        }
+        // Объявление функции ничего не выполняет: тело выполняется при вызове.
     }
 
     /// <summary>
-    ///  Вычисляет выражение и проверяет, что оно положило значение на стек.
+    ///  Вычисляет операцию над целыми числами: арифметическую операцию или сравнение.
     /// </summary>
-    private void EvaluateValue(Expression expression)
+    private static Value EvaluateIntegerOperation(BinaryOperation operation, int left, int right)
     {
-        int depth = values.Count;
-        expression.Accept(this);
-        if (values.Count == depth)
+        return operation switch
         {
-            throw new RuntimeException("выражение не возвращает значения");
+            BinaryOperation.Add => Value.FromInt(Arithmetic.Add(left, right)),
+            BinaryOperation.Subtract => Value.FromInt(Arithmetic.Subtract(left, right)),
+            BinaryOperation.Multiply => Value.FromInt(Arithmetic.Multiply(left, right)),
+            BinaryOperation.Divide => Value.FromInt(Arithmetic.Divide(left, right)),
+            BinaryOperation.Modulo => Value.FromInt(Arithmetic.Modulo(left, right)),
+            BinaryOperation.Less => Value.FromBool(left < right),
+            BinaryOperation.LessOrEqual => Value.FromBool(left <= right),
+            BinaryOperation.Greater => Value.FromBool(left > right),
+            BinaryOperation.GreaterOrEqual => Value.FromBool(left >= right),
+            _ => throw new InvalidOperationException($"Неизвестная бинарная операция {operation}"),
+        };
+    }
+
+    /// <summary>
+    ///  Вычисляет операцию над числами с плавающей точкой: арифметическую операцию или сравнение.
+    /// </summary>
+    private static Value EvaluateFloatOperation(BinaryOperation operation, double left, double right)
+    {
+        return operation switch
+        {
+            BinaryOperation.Add => Value.FromFloat(FloatArithmetic.Add(left, right)),
+            BinaryOperation.Subtract => Value.FromFloat(FloatArithmetic.Subtract(left, right)),
+            BinaryOperation.Multiply => Value.FromFloat(FloatArithmetic.Multiply(left, right)),
+            BinaryOperation.Divide => Value.FromFloat(FloatArithmetic.Divide(left, right)),
+            BinaryOperation.Less => Value.FromBool(left < right),
+            BinaryOperation.LessOrEqual => Value.FromBool(left <= right),
+            BinaryOperation.Greater => Value.FromBool(left > right),
+            BinaryOperation.GreaterOrEqual => Value.FromBool(left >= right),
+            _ => throw new InvalidOperationException($"Операция {operation} не применима к числам с плавающей точкой"),
+        };
+    }
+
+    /// <summary>
+    ///  Вычисляет логическую операцию по короткой схеме:
+    ///  правый операнд вычисляется, только если левый операнд не определяет результат.
+    /// </summary>
+    private void EvaluateShortCircuit(BinaryOperationExpression expression)
+    {
+        expression.Left.Accept(this);
+
+        // Результат && известен, если левый операнд ложен, а результат || — если истинен.
+        bool decisiveValue = expression.Operation == BinaryOperation.LogicalOr;
+        if (values.Peek().AsBool() == decisiveValue)
+        {
+            return;
         }
+
+        values.Pop();
+        expression.Right.Accept(this);
     }
 
     /// <summary>
@@ -229,10 +292,62 @@ public class AstEvaluator : IAstVisitor
         foreach (Statement statement in statements)
         {
             statement.Accept(this);
-            if (isReturning)
+            if (isReturning || loopJump != LoopJump.None)
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    ///  Вычисляет выражение и отбрасывает его значение, если оно есть.
+    /// </summary>
+    private void EvaluateAndDiscard(Expression expression)
+    {
+        expression.Accept(this);
+        if (expression.ResultType is not null)
+        {
+            values.Pop();
+        }
+    }
+
+    /// <summary>
+    ///  Вычисляет условие ветвления или цикла.
+    /// </summary>
+    private bool EvaluateCondition(Expression condition)
+    {
+        condition.Accept(this);
+        return values.Pop().AsBool();
+    }
+
+    /// <summary>
+    ///  Выполняет одну итерацию тела цикла.
+    /// </summary>
+    /// <returns><c>false</c>, если цикл нужно завершить: выполнена инструкция break или return.</returns>
+    private bool ExecuteLoopBody(BlockStatement body)
+    {
+        body.Accept(this);
+
+        bool isBreak = loopJump == LoopJump.Break;
+        loopJump = LoopJump.None;
+
+        return !isBreak && !isReturning;
+    }
+
+    /// <summary>
+    ///  Выполняет действие во вложенной области видимости переменных.
+    /// </summary>
+    private void ExecuteInNestedScope(Action action)
+    {
+        VariableScope outerScope = scope;
+        scope = new VariableScope(outerScope);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            scope = outerScope;
         }
     }
 
@@ -241,13 +356,13 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private void CallBuiltin(string name, int argumentCount)
     {
-        int[] arguments = new int[argumentCount];
+        Value[] arguments = new Value[argumentCount];
         for (int i = argumentCount - 1; i >= 0; i--)
         {
             arguments[i] = values.Pop();
         }
 
-        if (builtins.Call(name, arguments) is int result)
+        if (builtins.Call(name, arguments) is Value result)
         {
             values.Push(result);
         }
@@ -257,24 +372,15 @@ public class AstEvaluator : IAstVisitor
     ///  Вызывает пользовательскую функцию, значения аргументов которой лежат на стеке.
     ///  Тело функции выполняется в новой области видимости, которая не видит переменные вызывающего кода.
     /// </summary>
-    private void CallFunction(FunctionDeclaration function, int argumentCount)
+    private void CallFunction(FunctionDeclaration function)
     {
-        if (argumentCount != function.Parameters.Count)
-        {
-            throw new RuntimeException(
-                RuntimeErrors.ArgumentCountMismatch(function.Name, function.Parameters.Count, argumentCount)
-            );
-        }
-
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
             throw new RuntimeException("переполнение стека вызовов");
         }
 
         VariableScope callerScope = scope;
-        FunctionDeclaration? callerFunction = currentFunction;
         scope = new VariableScope(parent: null);
-        currentFunction = function;
         try
         {
             // Последний аргумент лежит на вершине стека, поэтому параметры получают значения в обратном порядке.
@@ -284,19 +390,13 @@ public class AstEvaluator : IAstVisitor
             }
 
             // Параметры и переменные тела функции находятся в одной области видимости.
-            int depth = values.Count;
+            // Функция с типом результата всегда завершается инструкцией return, которая оставляет значение на стеке.
             ExecuteStatements(function.Body.Statements);
             isReturning = false;
-
-            if (function.ResultType is not null && values.Count == depth)
-            {
-                throw new RuntimeException($"функция '{function.Name}' завершилась без возврата значения");
-            }
         }
         finally
         {
             scope = callerScope;
-            currentFunction = callerFunction;
         }
     }
 }

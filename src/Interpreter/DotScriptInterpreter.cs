@@ -6,10 +6,13 @@ using Lexing;
 
 using Parsing;
 
+using Semantics;
+
 namespace Interpreter;
 
 /// <summary>
-///  Интерпретатор языка DotScript: разбирает программу в AST, затем выполняет её в заданном окружении.
+///  Интерпретатор языка DotScript: разбирает программу в AST, проверяет её семантику,
+///  затем выполняет программу в заданном окружении.
 /// </summary>
 public class DotScriptInterpreter
 {
@@ -31,11 +34,14 @@ public class DotScriptInterpreter
             Parser parser = new(sourceCode);
             ProgramNode program = parser.ParseProgram();
 
+            SemanticsChecker checker = new();
+            checker.Check(program);
+
             AstEvaluator evaluator = new(new Builtins(environment));
             evaluator.Execute(program);
             return true;
         }
-        catch (Exception exception) when (exception is LexicalException or SyntaxException or RuntimeException)
+        catch (Exception exception) when (exception is LexicalException or SyntaxException or SemanticException or RuntimeException)
         {
             environment.WriteError(exception.Message);
             return false;

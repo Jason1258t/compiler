@@ -8,6 +8,7 @@
     <Project Path="src/Interpreter/Interpreter.csproj" />
     <Project Path="src/Lexing/Lexing.csproj" />
     <Project Path="src/Parsing/Parsing.csproj" />
+    <Project Path="src/Semantics/Semantics.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Interpreter.Specs/Interpreter.Specs.csproj" />

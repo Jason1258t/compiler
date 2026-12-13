@@ -5,7 +5,7 @@ namespace Ast.Declarations;
 /// <summary>
 ///  Объявление пользовательской функции.
 /// </summary>
-public sealed class FunctionDeclaration : Declaration
+public sealed class FunctionDeclaration : AbstractFunctionDeclaration
 {
     public FunctionDeclaration(
         string name,

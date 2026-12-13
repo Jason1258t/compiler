@@ -1,102 +1,120 @@
 using System.Globalization;
 
+using Ast;
+
 namespace Execution;
 
 /// <summary>
-///  Встроенные функции языка DotScript.
+///  Реализация встроенных функций языка DotScript.
+///  Число и типы аргументов проверяются при проверке семантики, поэтому здесь не проверяются.
 /// </summary>
 public class Builtins
 {
     private readonly IEnvironment environment;
-    private readonly Dictionary<string, BuiltinFunction> functions;
+    private readonly Dictionary<string, Func<IReadOnlyList<Value>, Value?>> functions;
 
     public Builtins(IEnvironment environment)
     {
         this.environment = environment;
-        functions = new Dictionary<string, BuiltinFunction>
+        functions = new Dictionary<string, Func<IReadOnlyList<Value>, Value?>>
         {
-            { "print", new BuiltinFunction(1, IsVariadic: false, Print) },
-            { "println", new BuiltinFunction(1, IsVariadic: false, PrintLine) },
-            { "readInt", new BuiltinFunction(0, IsVariadic: false, ReadInt) },
-            { "abs", new BuiltinFunction(1, IsVariadic: false, arguments => Abs(arguments[0])) },
-            { "min", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Min()) },
-            { "max", new BuiltinFunction(1, IsVariadic: true, arguments => arguments.Max()) },
+            { BuiltinFunctions.Print, Print },
+            { BuiltinFunctions.PrintLine, PrintLine },
+            { BuiltinFunctions.ReadInt, ReadInt },
+            { BuiltinFunctions.ReadFloat, ReadFloat },
+            { BuiltinFunctions.Abs, arguments => Abs(arguments[0]) },
+            { BuiltinFunctions.Min, Min },
+            { BuiltinFunctions.Max, Max },
+            { BuiltinFunctions.ToFloat, arguments => Value.FromFloat(arguments[0].AsInt()) },
+            { BuiltinFunctions.ToInt, arguments => Value.FromInt(FloatArithmetic.Truncate(arguments[0].AsFloat())) },
         };
-    }
-
-    /// <summary>
-    ///  Проверяет, есть ли встроенная функция с указанным именем.
-    /// </summary>
-    public bool Contains(string name)
-    {
-        return functions.ContainsKey(name);
     }
 
     /// <summary>
     ///  Вызывает встроенную функцию.
     ///  Возвращает результат функции либо <c>null</c>, если функция не возвращает значения.
     /// </summary>
-    /// <exception cref="RuntimeException">Если функция неизвестна, число аргументов неверно или вызов завершился ошибкой.</exception>
-    public int? Call(string name, IReadOnlyList<int> arguments)
+    /// <exception cref="RuntimeException">Если вызов завершился ошибкой.</exception>
+    public Value? Call(string name, IReadOnlyList<Value> arguments)
     {
-        if (!functions.TryGetValue(name, out BuiltinFunction? function))
+        if (!functions.TryGetValue(name, out Func<IReadOnlyList<Value>, Value?>? function))
         {
-            throw new RuntimeException($"неизвестная функция '{name}'");
+            throw new InvalidOperationException($"Нет реализации встроенной функции '{name}'");
         }
 
-        if (function.IsVariadic && arguments.Count < function.ParameterCount)
+        return function(arguments);
+    }
+
+    private static Value Abs(Value value)
+    {
+        if (value.Type == DataType.Float)
         {
-            throw new RuntimeException(RuntimeErrors.TooFewArguments(name, function.ParameterCount, arguments.Count));
+            return Value.FromFloat(Math.Abs(value.AsFloat()));
         }
 
-        if (!function.IsVariadic && arguments.Count != function.ParameterCount)
-        {
-            throw new RuntimeException(
-                RuntimeErrors.ArgumentCountMismatch(name, function.ParameterCount, arguments.Count)
-            );
-        }
-
-        return function.Body(arguments);
+        int number = value.AsInt();
+        return number == int.MinValue
+            ? throw new RuntimeException(RuntimeErrors.IntegerOverflow)
+            : Value.FromInt(Math.Abs(number));
     }
 
-    private static int Abs(int value)
+    /// <summary>
+    ///  Возвращает наименьшее из чисел одного типа.
+    /// </summary>
+    private static Value? Min(IReadOnlyList<Value> arguments)
     {
-        return value == int.MinValue ? throw new RuntimeException(RuntimeErrors.IntegerOverflow) : Math.Abs(value);
+        return arguments[0].Type == DataType.Float
+            ? Value.FromFloat(arguments.Min(argument => argument.AsFloat()))
+            : Value.FromInt(arguments.Min(argument => argument.AsInt()));
     }
 
-    private static string Format(int value)
+    /// <summary>
+    ///  Возвращает наибольшее из чисел одного типа.
+    /// </summary>
+    private static Value? Max(IReadOnlyList<Value> arguments)
     {
-        return value.ToString(CultureInfo.InvariantCulture);
+        return arguments[0].Type == DataType.Float
+            ? Value.FromFloat(arguments.Max(argument => argument.AsFloat()))
+            : Value.FromInt(arguments.Max(argument => argument.AsInt()));
     }
 
-    private int? Print(IReadOnlyList<int> arguments)
+    private Value? Print(IReadOnlyList<Value> arguments)
     {
-        environment.Write(Format(arguments[0]));
+        environment.Write(arguments[0].ToString());
         return null;
     }
 
-    private int? PrintLine(IReadOnlyList<int> arguments)
+    private Value? PrintLine(IReadOnlyList<Value> arguments)
     {
-        environment.Write(Format(arguments[0]) + "\n");
+        environment.Write(arguments[0] + "\n");
         return null;
     }
 
-    private int? ReadInt(IReadOnlyList<int> arguments)
+    private Value? ReadInt(IReadOnlyList<Value> arguments)
     {
-        string line = environment.ReadLine() ?? throw new RuntimeException("ввод закончился");
+        string line = ReadLine();
         if (!int.TryParse(line.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
         {
             throw new RuntimeException($"строка \"{line}\" не является целым числом");
         }
 
-        return value;
+        return Value.FromInt(value);
     }
 
-    /// <summary>
-    ///  Встроенная функция: число параметров и реализация.
-    /// </summary>
-    /// <param name="ParameterCount">Число параметров; для функции с переменным числом аргументов — минимальное.</param>
-    /// <param name="IsVariadic">Принимает ли функция произвольное число аргументов.</param>
-    /// <param name="Body">Реализация функции.</param>
-    private sealed record BuiltinFunction(int ParameterCount, bool IsVariadic, Func<IReadOnlyList<int>, int?> Body);
+    private Value? ReadFloat(IReadOnlyList<Value> arguments)
+    {
+        string line = ReadLine();
+        if (!double.TryParse(line.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            || !double.IsFinite(value))
+        {
+            throw new RuntimeException($"строка \"{line}\" не является числом с плавающей точкой");
+        }
+
+        return Value.FromFloat(value);
+    }
+
+    private string ReadLine()
+    {
+        return environment.ReadLine() ?? throw new RuntimeException("ввод закончился");
+    }
 }

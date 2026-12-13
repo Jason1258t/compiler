@@ -1,3 +1,5 @@
+using Ast.Attributes;
+
 namespace Ast.Expressions;
 
 /// <summary>
@@ -6,4 +8,15 @@ namespace Ast.Expressions;
 /// </summary>
 public abstract class Expression : AstNode
 {
+    private AstAttribute<DataType?> resultType;
+
+    /// <summary>
+    ///  Тип значения выражения; <c>null</c>, если выражение не возвращает значения.
+    ///  Вычисляется при проверке семантики.
+    /// </summary>
+    public DataType? ResultType
+    {
+        get => resultType.Get();
+        set => resultType.Set(value);
+    }
 }
