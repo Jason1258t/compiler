@@ -14,11 +14,6 @@ namespace Semantics.Passes;
 public sealed class CheckContextSensitiveRulesPass : AbstractPass
 {
     /// <summary>
-    ///  Функция, тело которой обходится, либо <c>null</c> для инструкций верхнего уровня.
-    /// </summary>
-    private FunctionDeclaration? currentFunction;
-
-    /// <summary>
     ///  Число циклов, в теле которых находится обходимый узел.
     /// </summary>
     private int loopDepth;
@@ -72,8 +67,7 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
 
     public override void Visit(WhileStatement statement)
     {
-        statement.Condition.Accept(this);
-        VisitLoopBody(statement.Body);
+        base.Visit(statement);
 
         // Тело цикла может не выполниться ни разу, поэтому цикл не завершает функцию.
         statement.AlwaysReturns = false;
@@ -81,10 +75,7 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
 
     public override void Visit(ForStatement statement)
     {
-        statement.Initializer?.Accept(this);
-        statement.Condition.Accept(this);
-        statement.Step?.Accept(this);
-        VisitLoopBody(statement.Body);
+        base.Visit(statement);
         statement.AlwaysReturns = false;
     }
 
@@ -107,7 +98,7 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
         base.Visit(statement);
 
         // Синтаксический анализатор допускает return только в теле функции.
-        FunctionDeclaration function = currentFunction
+        FunctionDeclaration function = CurrentFunction
             ?? throw new InvalidOperationException("Инструкция return находится вне функции");
 
         if (function.ResultType is { } resultType && statement.Value is null)
@@ -125,15 +116,7 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
 
     public override void Visit(FunctionDeclaration declaration)
     {
-        currentFunction = declaration;
-        try
-        {
-            base.Visit(declaration);
-        }
-        finally
-        {
-            currentFunction = null;
-        }
+        base.Visit(declaration);
 
         if (declaration.ResultType is not null && !declaration.Body.AlwaysReturns)
         {
@@ -141,12 +124,12 @@ public sealed class CheckContextSensitiveRulesPass : AbstractPass
         }
     }
 
-    private void VisitLoopBody(BlockStatement body)
+    protected override void VisitLoopBody(BlockStatement body)
     {
         loopDepth++;
         try
         {
-            body.Accept(this);
+            base.VisitLoopBody(body);
         }
         finally
         {

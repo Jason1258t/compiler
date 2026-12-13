@@ -87,21 +87,31 @@ public sealed class ResolveNamesPass : AbstractPass
         }
     }
 
+    public override void Visit(ParameterDeclaration declaration)
+    {
+        base.Visit(declaration);
+
+        // Параметры обходятся только в составе объявления функции.
+        FunctionDeclaration function = CurrentFunction
+            ?? throw new InvalidOperationException("Параметр находится вне объявления функции");
+
+        if (!variables.TryDeclare(declaration))
+        {
+            throw new SemanticException(SemanticErrors.DuplicateParameter(function.Name, declaration.Name));
+        }
+    }
+
     public override void Visit(FunctionDeclaration declaration)
     {
-        // Тело функции не видит внешних переменных, а параметры и переменные тела находятся в одной области видимости.
-        VisitInScope(new VariableSymbols(parent: null), () =>
-        {
-            foreach (ParameterDeclaration parameter in declaration.Parameters)
-            {
-                if (!variables.TryDeclare(parameter))
-                {
-                    throw new SemanticException(SemanticErrors.DuplicateParameter(declaration.Name, parameter.Name));
-                }
-            }
+        // Тело функции не видит внешних переменных.
+        VisitInScope(new VariableSymbols(parent: null), () => base.Visit(declaration));
+    }
 
-            VisitAll(declaration.Body.Statements);
-        });
+    protected override void VisitFunctionBody(BlockStatement body)
+    {
+        // Параметры и переменные тела функции находятся в одной области видимости,
+        // поэтому тело обходится методом базового класса, без новой области видимости блока.
+        base.Visit(body);
     }
 
     private AbstractVariableDeclaration FindVariable(string name)

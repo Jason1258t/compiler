@@ -12,6 +12,11 @@ namespace Semantics.Passes;
 /// </summary>
 public abstract class AbstractPass : IAstVisitor
 {
+    /// <summary>
+    ///  Функция, объявление которой обходится, либо <c>null</c> для инструкций верхнего уровня.
+    /// </summary>
+    protected FunctionDeclaration? CurrentFunction { get; private set; }
+
     public virtual void Visit(ProgramNode program)
     {
         foreach (FunctionDeclaration function in program.Functions)
@@ -81,7 +86,7 @@ public abstract class AbstractPass : IAstVisitor
     public virtual void Visit(WhileStatement statement)
     {
         statement.Condition.Accept(this);
-        statement.Body.Accept(this);
+        VisitLoopBody(statement.Body);
     }
 
     public virtual void Visit(ForStatement statement)
@@ -89,7 +94,7 @@ public abstract class AbstractPass : IAstVisitor
         statement.Initializer?.Accept(this);
         statement.Condition.Accept(this);
         statement.Step?.Accept(this);
-        statement.Body.Accept(this);
+        VisitLoopBody(statement.Body);
     }
 
     public virtual void Visit(BreakStatement statement)
@@ -111,8 +116,34 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(FunctionDeclaration declaration)
     {
-        VisitAll(declaration.Parameters);
-        declaration.Body.Accept(this);
+        CurrentFunction = declaration;
+        try
+        {
+            VisitAll(declaration.Parameters);
+            VisitFunctionBody(declaration.Body);
+        }
+        finally
+        {
+            CurrentFunction = null;
+        }
+    }
+
+    /// <summary>
+    ///  Обходит тело цикла <c>while</c> или <c>for</c>.
+    ///  Проход переопределяет метод, чтобы учитывать, что узлы находятся внутри цикла.
+    /// </summary>
+    protected virtual void VisitLoopBody(BlockStatement body)
+    {
+        body.Accept(this);
+    }
+
+    /// <summary>
+    ///  Обходит тело функции после её параметров.
+    ///  Проход переопределяет метод, если тело функции обрабатывается иначе, чем вложенный блок.
+    /// </summary>
+    protected virtual void VisitFunctionBody(BlockStatement body)
+    {
+        body.Accept(this);
     }
 
     /// <summary>

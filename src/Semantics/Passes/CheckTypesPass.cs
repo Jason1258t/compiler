@@ -12,11 +12,6 @@ namespace Semantics.Passes;
 /// </summary>
 public sealed class CheckTypesPass : AbstractPass
 {
-    /// <summary>
-    ///  Функция, тело которой обходится, либо <c>null</c> для инструкций верхнего уровня.
-    /// </summary>
-    private FunctionDeclaration? currentFunction;
-
     public override void Visit(AssignmentExpression expression)
     {
         base.Visit(expression);
@@ -42,7 +37,7 @@ public sealed class CheckTypesPass : AbstractPass
         base.Visit(statement);
 
         // Форма инструкции return уже проверена: выражение есть только в функции с типом результата.
-        if (statement.Value is not null && currentFunction?.ResultType is { } resultType)
+        if (statement.Value is not null && CurrentFunction?.ResultType is { } resultType)
         {
             TypeRules.Expect(statement.Value, resultType);
         }
@@ -70,18 +65,5 @@ public sealed class CheckTypesPass : AbstractPass
     {
         base.Visit(declaration);
         TypeRules.Expect(declaration.InitialValue, declaration.Type);
-    }
-
-    public override void Visit(FunctionDeclaration declaration)
-    {
-        currentFunction = declaration;
-        try
-        {
-            base.Visit(declaration);
-        }
-        finally
-        {
-            currentFunction = null;
-        }
     }
 }
