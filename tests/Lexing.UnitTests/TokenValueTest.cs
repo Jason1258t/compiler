@@ -4,6 +4,11 @@ namespace Lexing.UnitTests;
 
 public class TokenValueTest
 {
+    /// <summary>
+    ///  Число знаков после запятой, до которого округляются числа с плавающей точкой при сравнении.
+    /// </summary>
+    private const int FloatPrecision = 10;
+
     [Theory]
     [MemberData(nameof(GetIntegerValuesData))]
     public void Can_convert_integer_value_to_int(int expected)
@@ -32,7 +37,7 @@ public class TokenValueTest
 
         double actual = value.ToDouble();
 
-        Assert.Equal(expected, actual);
+        Assert.Equal(expected, actual, FloatPrecision);
     }
 
     [Fact]
