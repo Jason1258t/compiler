@@ -31,11 +31,13 @@ public static class Arithmetic
 
     /// <summary>
     ///  Возвращает остаток от деления, знак которого совпадает со знаком делимого.
+    ///  Остаток от деления на -1 всегда равен нулю: так он не переполняется и для делимого int.MinValue,
+    ///  на котором операция % в .NET выбрасывает OverflowException.
     /// </summary>
     public static int Modulo(int left, int right)
     {
         CheckDivisor(right);
-        return Checked(() => checked(left % right));
+        return right == -1 ? 0 : left % right;
     }
 
     public static int Negate(int value)
