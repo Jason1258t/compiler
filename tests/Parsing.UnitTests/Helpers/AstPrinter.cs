@@ -31,6 +31,7 @@ public sealed class AstPrinter : IAstVisitor
     {
         text.Append(expression.Value switch
         {
+            string value => System.Text.Json.JsonSerializer.Serialize(value),
             bool flag => flag ? "true" : "false",
             double number => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
             object value => value,

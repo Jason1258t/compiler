@@ -16,18 +16,26 @@ public static class BuiltinFunctions
     public const string Max = "max";
     public const string ToFloat = "toFloat";
     public const string ToInt = "toInt";
+    public const string ToStr = "toStr";
+    public const string ReadStr = "readStr";
+    public const string Length = "len";
+    public const string Substring = "substring";
 
     public static readonly IReadOnlyList<BuiltinFunction> All =
     [
-        new(Print, [Procedure(DataType.Int), Procedure(DataType.Float), Procedure(DataType.Bool)]),
-        new(PrintLine, [Procedure(DataType.Int), Procedure(DataType.Float), Procedure(DataType.Bool)]),
+        new(Print, [Procedure(DataType.Int), Procedure(DataType.Float), Procedure(DataType.Bool), Procedure(DataType.Str)]),
+        new(PrintLine, [Procedure(DataType.Int), Procedure(DataType.Float), Procedure(DataType.Bool), Procedure(DataType.Str)]),
         new(ReadInt, [new BuiltinFunctionVariant([], DataType.Int)]),
         new(ReadFloat, [new BuiltinFunctionVariant([], DataType.Float)]),
         new(Abs, [Numeric(DataType.Int), Numeric(DataType.Float)]),
         new(Min, [Numeric(DataType.Int), Numeric(DataType.Float)], isVariadic: true),
         new(Max, [Numeric(DataType.Int), Numeric(DataType.Float)], isVariadic: true),
-        new(ToFloat, [new BuiltinFunctionVariant([DataType.Int], DataType.Float)]),
-        new(ToInt, [new BuiltinFunctionVariant([DataType.Float], DataType.Int)]),
+        new(ToFloat, [new BuiltinFunctionVariant([DataType.Int], DataType.Float), new([DataType.Str], DataType.Float)]),
+        new(ToInt, [new BuiltinFunctionVariant([DataType.Float], DataType.Int), new([DataType.Str], DataType.Int)]),
+        new(ToStr, [new BuiltinFunctionVariant([DataType.Int], DataType.Str), new([DataType.Float], DataType.Str)]),
+        new(ReadStr, [new BuiltinFunctionVariant([], DataType.Str)]),
+        new(Length, [new BuiltinFunctionVariant([DataType.Str], DataType.Int)]),
+        new(Substring, [new BuiltinFunctionVariant([DataType.Str, DataType.Int, DataType.Int], DataType.Str)]),
     ];
 
     /// <summary>

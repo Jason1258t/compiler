@@ -12,6 +12,7 @@ public static class DataTypeNames
             DataType.Int => "int",
             DataType.Float => "float",
             DataType.Bool => "bool",
+            DataType.Str => "str",
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Неизвестный тип данных"),
         };
     }

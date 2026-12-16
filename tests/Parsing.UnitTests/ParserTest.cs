@@ -57,6 +57,8 @@ public class ParserTest
         return new TheoryData<string, string>
         {
             { "42;", "42;" },
+            { "\"\";", "\"\";" },
+            { "\"a\" + \"b\" == \"ab\";", "((\"a\" + \"b\") == \"ab\");" },
             { "x;", "x;" },
             { "1 + 2 * 3;", "(1 + (2 * 3));" },
             { "(1 + 2) * 3;", "((1 + 2) * 3);" },
@@ -95,6 +97,7 @@ public class ParserTest
         return new TheoryData<string, string>
         {
             { string.Empty, string.Empty },
+            { "let s: str = \"abc\";", "let s: str = \"abc\";" },
             { "let x: int = 5;", "let x: int = 5;" },
             { "let b: bool = true;", "let b: bool = true;" },
             { "let f: float = 0.5;", "let f: float = 0.5;" },
@@ -118,6 +121,7 @@ public class ParserTest
         return new TheoryData<string, string>
         {
             { "fn f() {}", "fn f() { }" },
+            { "fn f(s: str): str { return s; }", "fn f(s: str): str { return s; }" },
             { "fn f(): int { return 1; }", "fn f(): int { return 1; }" },
             { "fn f(a: int, b: int): int { return a + b; }", "fn f(a: int, b: int): int { return (a + b); }" },
             { "fn f(x: int) { { return; } }", "fn f(x: int) { { return; } }" },

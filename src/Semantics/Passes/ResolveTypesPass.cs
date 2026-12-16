@@ -80,6 +80,7 @@ public sealed class ResolveTypesPass : AbstractPass
         bool areSameNumeric = leftType == rightType && leftType is DataType.Int or DataType.Float;
         return operation switch
         {
+            BinaryOperation.Add when leftType == DataType.Str && rightType == DataType.Str => DataType.Str,
             BinaryOperation.Add or BinaryOperation.Subtract or BinaryOperation.Multiply or BinaryOperation.Divide
                 when areSameNumeric => leftType,
             BinaryOperation.Modulo

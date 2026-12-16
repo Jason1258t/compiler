@@ -67,6 +67,7 @@ public class AstEvaluator : IAstVisitor
             int number => Value.FromInt(number),
             double number => Value.FromFloat(number),
             bool flag => Value.FromBool(flag),
+            string text => Value.FromString(text),
             _ => throw new InvalidOperationException($"Неизвестный тип литерала {expression.Type}"),
         });
     }
@@ -115,6 +116,7 @@ public class AstEvaluator : IAstVisitor
         {
             BinaryOperation.Equal => Value.FromBool(left == right),
             BinaryOperation.NotEqual => Value.FromBool(left != right),
+            BinaryOperation.Add when left.Type == DataType.Str => Value.FromString(left.AsString() + right.AsString()),
             _ when left.Type == DataType.Float => EvaluateFloatOperation(expression.Operation, left.AsFloat(), right.AsFloat()),
             _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });

@@ -12,13 +12,15 @@ public readonly record struct Value
     private readonly int intValue;
     private readonly double floatValue;
     private readonly bool boolValue;
+    private readonly string? stringValue;
 
-    private Value(DataType type, int intValue = 0, double floatValue = 0.0, bool boolValue = false)
+    private Value(DataType type, int intValue = 0, double floatValue = 0.0, bool boolValue = false, string? stringValue = null)
     {
         Type = type;
         this.intValue = intValue;
         this.floatValue = floatValue;
         this.boolValue = boolValue;
+        this.stringValue = stringValue;
     }
 
     public DataType Type { get; }
@@ -31,6 +33,12 @@ public readonly record struct Value
     public static Value FromFloat(double value)
     {
         return new Value(DataType.Float, floatValue: value);
+    }
+
+    public static Value FromString(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return new Value(DataType.Str, stringValue: value);
     }
 
     public static Value FromBool(bool value)
@@ -59,6 +67,13 @@ public readonly record struct Value
         return boolValue;
     }
 
+    /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
+    public string AsString()
+    {
+        CheckType(DataType.Str);
+        return stringValue!;
+    }
+
     /// <summary>
     ///  Возвращает запись значения, которую выводят функции <c>print</c> и <c>println</c>.
     /// </summary>
@@ -69,6 +84,7 @@ public readonly record struct Value
             DataType.Int => intValue.ToString(CultureInfo.InvariantCulture),
             DataType.Float => FormatFloat(floatValue),
             DataType.Bool => boolValue ? "true" : "false",
+            DataType.Str => stringValue!,
             _ => throw new InvalidOperationException($"Неизвестный тип значения {Type}"),
         };
     }

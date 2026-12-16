@@ -110,7 +110,7 @@ public class Parser
     }
 
     /// <summary>
-    ///  type = "int" | "float" | "bool" ;
+    ///  type = "int" | "float" | "bool" | "str" ;
     /// </summary>
     private DataType ParseType()
     {
@@ -119,6 +119,7 @@ public class Parser
             TokenType.Int => DataType.Int,
             TokenType.Float => DataType.Float,
             TokenType.Bool => DataType.Bool,
+            TokenType.Str => DataType.Str,
             _ => throw UnexpectedToken("имя типа"),
         };
         Advance();
@@ -473,7 +474,7 @@ public class Parser
     }
 
     /// <summary>
-    ///  primary_expression = integer_literal | float_literal | "true" | "false"
+    ///  primary_expression = integer_literal | float_literal | string_literal | "true" | "false"
     ///                     | identifier , [ call_arguments ] | "(" , expression , ")" ;
     /// </summary>
     private Expression ParsePrimaryExpression()
@@ -494,6 +495,11 @@ public class Parser
                 bool isTrue = current.Type == TokenType.True;
                 Advance();
                 return new LiteralExpression(isTrue);
+
+            case TokenType.StringLiteral:
+                string text = current.Value!.ToString();
+                Advance();
+                return new LiteralExpression(text);
 
             case TokenType.Identifier:
                 string name = current.Value!.ToString();

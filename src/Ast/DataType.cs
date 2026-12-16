@@ -19,4 +19,9 @@ public enum DataType
     ///  Логическое значение: <c>true</c> или <c>false</c>.
     /// </summary>
     Bool,
+
+    /// <summary>
+    ///  Неизменяемая строка Unicode.
+    /// </summary>
+    Str,
 }
