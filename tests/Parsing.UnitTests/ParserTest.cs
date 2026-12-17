@@ -57,6 +57,8 @@ public class ParserTest
         return new TheoryData<string, string>
         {
             { "42;", "42;" },
+            { "-[2, 3][1] + 4;", "((-[2, 3][1]) + 4);" },
+            { "f()[i + 1];", "f()[(i + 1)];" },
             { "\"\";", "\"\";" },
             { "\"a\" + \"b\" == \"ab\";", "((\"a\" + \"b\") == \"ab\");" },
             { "x;", "x;" },
@@ -97,6 +99,7 @@ public class ParserTest
         return new TheoryData<string, string>
         {
             { string.Empty, string.Empty },
+            { "type Scores = int[]; let a: Scores = int[];", "let a: int[] = int[];" },
             { "let s: str = \"abc\";", "let s: str = \"abc\";" },
             { "let x: int = 5;", "let x: int = 5;" },
             { "let b: bool = true;", "let b: bool = true;" },
@@ -135,6 +138,11 @@ public class ParserTest
         return new TheoryData<string, int, int>
         {
             { "1 = 2;", 1, 3 },
+            { "a[0] = 2;", 1, 6 },
+            { "[];", 1, 2 },
+            { "let a: int[][] = int[];", 1, 13 },
+            { "let a: Scores = [1]; type Scores = int[];", 1, 8 },
+            { "type Scores = int[];\ntype Scores = str[];", 2, 6 },
             { "let x: int = 1", 1, 15 },
             { "return;", 1, 1 },
             { "fn f() {}\nreturn;", 2, 1 },

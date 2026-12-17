@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 
 using Ast;
@@ -13,14 +14,23 @@ public readonly record struct Value
     private readonly double floatValue;
     private readonly bool boolValue;
     private readonly string? stringValue;
+    private readonly ImmutableArray<Value> arrayValue;
 
-    private Value(DataType type, int intValue = 0, double floatValue = 0.0, bool boolValue = false, string? stringValue = null)
+    private Value(
+        DataType type,
+        int intValue = 0,
+        double floatValue = 0.0,
+        bool boolValue = false,
+        string? stringValue = null,
+        ImmutableArray<Value> arrayValue = default
+    )
     {
         Type = type;
         this.intValue = intValue;
         this.floatValue = floatValue;
         this.boolValue = boolValue;
         this.stringValue = stringValue;
+        this.arrayValue = arrayValue;
     }
 
     public DataType Type { get; }
@@ -87,6 +97,21 @@ public readonly record struct Value
             DataType.Str => stringValue!,
             _ => throw new InvalidOperationException($"Неизвестный тип значения {Type}"),
         };
+    }
+
+    internal static Value FromArray(DataType type, ImmutableArray<Value> items)
+    {
+        return new Value(type, arrayValue: items);
+    }
+
+    internal ImmutableArray<Value> AsArray()
+    {
+        if (arrayValue.IsDefault)
+        {
+            throw new InvalidOperationException($"Ожидался массив, получено значение типа {Type}");
+        }
+
+        return arrayValue;
     }
 
     /// <summary>

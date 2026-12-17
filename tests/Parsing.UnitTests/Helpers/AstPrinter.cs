@@ -38,6 +38,35 @@ public sealed class AstPrinter : IAstVisitor
         });
     }
 
+    public void Visit(ArrayExpression expression)
+    {
+        if (expression.ExplicitElementType is DataType elementType)
+        {
+            text.Append(DataTypeNames.Of(elementType));
+        }
+
+        text.Append('[');
+        for (int i = 0; i < expression.Elements.Count; i++)
+        {
+            if (i > 0)
+            {
+                text.Append(", ");
+            }
+
+            expression.Elements[i].Accept(this);
+        }
+
+        text.Append(']');
+    }
+
+    public void Visit(IndexExpression expression)
+    {
+        expression.Target.Accept(this);
+        text.Append('[');
+        expression.Index.Accept(this);
+        text.Append(']');
+    }
+
     public void Visit(VariableAccessExpression expression)
     {
         text.Append(expression.Name);

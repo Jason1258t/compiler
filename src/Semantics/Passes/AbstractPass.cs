@@ -31,6 +31,17 @@ public abstract class AbstractPass : IAstVisitor
     {
     }
 
+    public virtual void Visit(ArrayExpression expression)
+    {
+        VisitAll(expression.Elements);
+    }
+
+    public virtual void Visit(IndexExpression expression)
+    {
+        expression.Target.Accept(this);
+        expression.Index.Accept(this);
+    }
+
     public virtual void Visit(VariableAccessExpression expression)
     {
     }

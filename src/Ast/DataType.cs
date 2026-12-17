@@ -24,4 +24,9 @@ public enum DataType
     ///  Неизменяемая строка Unicode.
     /// </summary>
     Str,
+
+    IntArray,
+    FloatArray,
+    BoolArray,
+    StrArray,
 }

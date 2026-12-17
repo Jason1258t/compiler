@@ -13,6 +13,10 @@ public interface IAstVisitor
 
     void Visit(LiteralExpression expression);
 
+    void Visit(ArrayExpression expression);
+
+    void Visit(IndexExpression expression);
+
     void Visit(VariableAccessExpression expression);
 
     void Visit(AssignmentExpression expression);

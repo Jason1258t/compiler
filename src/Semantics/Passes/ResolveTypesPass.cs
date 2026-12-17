@@ -17,6 +17,28 @@ public sealed class ResolveTypesPass : AbstractPass
         expression.ResultType = expression.Type;
     }
 
+    public override void Visit(ArrayExpression expression)
+    {
+        base.Visit(expression);
+        DataType elementType = expression.ExplicitElementType ?? TypeRules.ExpectValue(expression.Elements[0]);
+        expression.ResultType = ArrayTypes.Of(elementType)
+            ?? throw new SemanticException("элементы массива должны иметь скалярный тип");
+
+        foreach (Expression element in expression.Elements)
+        {
+            TypeRules.Expect(element, elementType);
+        }
+    }
+
+    public override void Visit(IndexExpression expression)
+    {
+        base.Visit(expression);
+        DataType targetType = TypeRules.ExpectValue(expression.Target);
+        expression.ResultType = ArrayTypes.ElementType(targetType)
+            ?? throw new SemanticException($"индексация требует массив, получено значение типа {DataTypeNames.Of(targetType)}");
+        TypeRules.Expect(expression.Index, DataType.Int);
+    }
+
     public override void Visit(VariableAccessExpression expression)
     {
         base.Visit(expression);
@@ -80,7 +102,8 @@ public sealed class ResolveTypesPass : AbstractPass
         bool areSameNumeric = leftType == rightType && leftType is DataType.Int or DataType.Float;
         return operation switch
         {
-            BinaryOperation.Add when leftType == DataType.Str && rightType == DataType.Str => DataType.Str,
+            BinaryOperation.Add
+                when leftType == rightType && (leftType == DataType.Str || ArrayTypes.ElementType(leftType) is not null) => leftType,
             BinaryOperation.Add or BinaryOperation.Subtract or BinaryOperation.Multiply or BinaryOperation.Divide
                 when areSameNumeric => leftType,
             BinaryOperation.Modulo
@@ -88,7 +111,7 @@ public sealed class ResolveTypesPass : AbstractPass
             BinaryOperation.Less or BinaryOperation.LessOrEqual or BinaryOperation.Greater or BinaryOperation.GreaterOrEqual
                 when areSameNumeric => DataType.Bool,
             BinaryOperation.Equal or BinaryOperation.NotEqual
-                when leftType == rightType => DataType.Bool,
+                when leftType == rightType && ArrayTypes.ElementType(leftType) is null => DataType.Bool,
             BinaryOperation.LogicalAnd or BinaryOperation.LogicalOr
                 when leftType == DataType.Bool && rightType == DataType.Bool => DataType.Bool,
             _ => null,

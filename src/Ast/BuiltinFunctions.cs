@@ -20,6 +20,7 @@ public static class BuiltinFunctions
     public const string ReadStr = "readStr";
     public const string Length = "len";
     public const string Substring = "substring";
+    public const string Slice = "slice";
 
     public static readonly IReadOnlyList<BuiltinFunction> All =
     [
@@ -34,7 +35,8 @@ public static class BuiltinFunctions
         new(ToInt, [new BuiltinFunctionVariant([DataType.Float], DataType.Int), new([DataType.Str], DataType.Int)]),
         new(ToStr, [new BuiltinFunctionVariant([DataType.Int], DataType.Str), new([DataType.Float], DataType.Str)]),
         new(ReadStr, [new BuiltinFunctionVariant([], DataType.Str)]),
-        new(Length, [new BuiltinFunctionVariant([DataType.Str], DataType.Int)]),
+        new(Length, [new BuiltinFunctionVariant([DataType.Str], DataType.Int), .. ArrayVariants().Select(LengthVariant)]),
+        new(Slice, [.. ArrayVariants().Select(SliceVariant)]),
         new(Substring, [new BuiltinFunctionVariant([DataType.Str, DataType.Int, DataType.Int], DataType.Str)]),
     ];
 
@@ -52,5 +54,20 @@ public static class BuiltinFunctions
     private static BuiltinFunctionVariant Numeric(DataType type)
     {
         return new BuiltinFunctionVariant([type], type);
+    }
+
+    private static IEnumerable<DataType> ArrayVariants()
+    {
+        return Enum.GetValues<DataType>().Where(type => ArrayTypes.ElementType(type) is not null);
+    }
+
+    private static BuiltinFunctionVariant LengthVariant(DataType type)
+    {
+        return new BuiltinFunctionVariant([type], DataType.Int);
+    }
+
+    private static BuiltinFunctionVariant SliceVariant(DataType type)
+    {
+        return new BuiltinFunctionVariant([type, DataType.Int, DataType.Int], type);
     }
 }

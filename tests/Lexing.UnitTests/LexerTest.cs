@@ -239,6 +239,7 @@ public class LexerTest
             { "return", TokenType.Return },
             { "str", TokenType.Str },
             { "struct", TokenType.Struct },
+            { "type", TokenType.Type },
             { "true", TokenType.True },
             { "while", TokenType.While },
         };

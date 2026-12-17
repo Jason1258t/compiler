@@ -13,6 +13,7 @@ public static class DataTypeNames
             DataType.Float => "float",
             DataType.Bool => "bool",
             DataType.Str => "str",
+            _ when ArrayTypes.ElementType(type) is DataType elementType => Of(elementType) + "[]",
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Неизвестный тип данных"),
         };
     }

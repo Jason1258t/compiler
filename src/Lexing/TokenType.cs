@@ -86,6 +86,11 @@ public enum TokenType
     Struct,
 
     /// <summary>
+    ///  Ключевое слово <c>type</c> — объявление псевдонима типа.
+    /// </summary>
+    Type,
+
+    /// <summary>
     ///  Ключевое слово <c>while</c>.
     /// </summary>
     While,

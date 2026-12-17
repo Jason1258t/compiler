@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
 using Ast;
@@ -72,6 +73,32 @@ public class AstEvaluator : IAstVisitor
         });
     }
 
+    public void Visit(ArrayExpression expression)
+    {
+        ImmutableArray<Value>.Builder items = ImmutableArray.CreateBuilder<Value>(expression.Elements.Count);
+        foreach (Expression element in expression.Elements)
+        {
+            element.Accept(this);
+            items.Add(values.Pop());
+        }
+
+        values.Push(Value.FromArray(expression.ResultType!.Value, items.MoveToImmutable()));
+    }
+
+    public void Visit(IndexExpression expression)
+    {
+        expression.Target.Accept(this);
+        expression.Index.Accept(this);
+        int index = values.Pop().AsInt();
+        ImmutableArray<Value> array = values.Pop().AsArray();
+        if (index < 0 || index >= array.Length)
+        {
+            throw new RuntimeException("индекс выходит за пределы массива");
+        }
+
+        values.Push(array[index]);
+    }
+
     public void Visit(VariableAccessExpression expression)
     {
         values.Push(scope.Get(expression.Name));
@@ -117,6 +144,8 @@ public class AstEvaluator : IAstVisitor
             BinaryOperation.Equal => Value.FromBool(left == right),
             BinaryOperation.NotEqual => Value.FromBool(left != right),
             BinaryOperation.Add when left.Type == DataType.Str => Value.FromString(left.AsString() + right.AsString()),
+            BinaryOperation.Add when ArrayTypes.ElementType(left.Type) is not null =>
+                Value.FromArray(left.Type, left.AsArray().AddRange(right.AsArray())),
             _ when left.Type == DataType.Float => EvaluateFloatOperation(expression.Operation, left.AsFloat(), right.AsFloat()),
             _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });

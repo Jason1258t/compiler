@@ -26,6 +26,7 @@ public class Lexer
         { "str", TokenType.Str },
         { "struct", TokenType.Struct },
         { "true", TokenType.True },
+        { "type", TokenType.Type },
         { "while", TokenType.While },
     };
 
