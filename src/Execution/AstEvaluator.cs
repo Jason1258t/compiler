@@ -77,7 +77,7 @@ public class AstEvaluator : IAstVisitor
         Value[] items = new Value[expression.Elements.Count];
         for (int i = 0; i < items.Length; i++)
         {
-            expression.Elements[i].Accept(this);
+            VisitNode(expression.Elements[i]);
             items[i] = values.Pop();
         }
 
@@ -86,8 +86,8 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(IndexExpression expression)
     {
-        expression.Target.Accept(this);
-        expression.Index.Accept(this);
+        VisitNode(expression.Target);
+        VisitNode(expression.Index);
         int index = values.Pop().AsInt();
         Value[] items = values.Pop().AsArray();
 
@@ -102,16 +102,16 @@ public class AstEvaluator : IAstVisitor
     public void Visit(AssignmentExpression expression)
     {
         // Присвоенное значение остаётся на стеке как значение выражения присваивания.
-        expression.Value.Accept(this);
+        VisitNode(expression.Value);
         scope.Assign(expression.VariableName, values.Peek());
     }
 
     public void Visit(ElementAssignmentExpression expression)
     {
         // Массив, индекс и значение вычисляются слева направо, поэтому значение оказывается на вершине стека.
-        expression.Element.Target.Accept(this);
-        expression.Element.Index.Accept(this);
-        expression.Value.Accept(this);
+        VisitNode(expression.Element.Target);
+        VisitNode(expression.Element.Index);
+        VisitNode(expression.Value);
         Value value = values.Pop();
         int index = values.Pop().AsInt();
         Value[] items = values.Pop().AsArray();
@@ -122,7 +122,7 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(UnaryOperationExpression expression)
     {
-        expression.Operand.Accept(this);
+        VisitNode(expression.Operand);
         Value operand = values.Pop();
 
         values.Push(expression.Operation switch
@@ -143,8 +143,8 @@ public class AstEvaluator : IAstVisitor
         }
 
         // Левый операнд вычисляется раньше правого, поэтому правый оказывается на вершине стека.
-        expression.Left.Accept(this);
-        expression.Right.Accept(this);
+        VisitNode(expression.Left);
+        VisitNode(expression.Right);
         Value right = values.Pop();
         Value left = values.Pop();
 
@@ -165,7 +165,7 @@ public class AstEvaluator : IAstVisitor
         // Аргументы вычисляются слева направо, поэтому последний аргумент оказывается на вершине стека.
         foreach (Expression argument in expression.Arguments)
         {
-            argument.Accept(this);
+            VisitNode(argument);
         }
 
         switch (expression.Function)
@@ -188,7 +188,7 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(DeclarationStatement statement)
     {
-        statement.Declaration.Accept(this);
+        VisitNode(statement.Declaration);
     }
 
     public void Visit(BlockStatement statement)
@@ -200,11 +200,11 @@ public class AstEvaluator : IAstVisitor
     {
         if (EvaluateCondition(statement.Condition))
         {
-            statement.ThenBranch.Accept(this);
+            VisitNode(statement.ThenBranch);
         }
         else
         {
-            statement.ElseBranch?.Accept(this);
+            VisitNode(statement.ElseBranch);
         }
     }
 
@@ -220,7 +220,7 @@ public class AstEvaluator : IAstVisitor
         // Переменная из инициализации объявляется в области видимости цикла.
         ExecuteInNestedScope(() =>
         {
-            statement.Initializer?.Accept(this);
+            VisitNode(statement.Initializer);
             while (EvaluateCondition(statement.Condition) && ExecuteLoopBody(statement.Body))
             {
                 if (statement.Step is not null)
@@ -244,14 +244,14 @@ public class AstEvaluator : IAstVisitor
     public void Visit(ReturnStatement statement)
     {
         // Возвращаемое значение остаётся на стеке до завершения вызова функции.
-        statement.Value?.Accept(this);
+        VisitNode(statement.Value);
         isReturning = true;
     }
 
     public void Visit(VariableDeclaration declaration)
     {
         // Начальное значение вычисляется до объявления, поэтому не видит объявляемую переменную.
-        declaration.InitialValue.Accept(this);
+        VisitNode(declaration.InitialValue);
         scope.Define(declaration.Name, values.Pop());
     }
 
@@ -311,7 +311,7 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private void EvaluateShortCircuit(BinaryOperationExpression expression)
     {
-        expression.Left.Accept(this);
+        VisitNode(expression.Left);
 
         // Результат && известен, если левый операнд ложен, а результат || — если истинен.
         bool decisiveValue = expression.Operation == BinaryOperation.LogicalOr;
@@ -321,7 +321,22 @@ public class AstEvaluator : IAstVisitor
         }
 
         values.Pop();
-        expression.Right.Accept(this);
+        VisitNode(expression.Right);
+    }
+
+    /// <summary>
+    ///  Вычисляет выражение или выполняет инструкцию либо объявление, если узел есть.
+    ///  Все вложенные узлы и тела функций выполняются через этот метод, поэтому переполнение стека проверяется в одном месте.
+    /// </summary>
+    /// <exception cref="RuntimeException">Если стека не хватает для вложенных вызовов функций или выражений.</exception>
+    private void VisitNode(AstNode? node)
+    {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new RuntimeException("переполнение стека вызовов");
+        }
+
+        node?.Accept(this);
     }
 
     /// <summary>
@@ -331,7 +346,7 @@ public class AstEvaluator : IAstVisitor
     {
         foreach (Statement statement in statements)
         {
-            statement.Accept(this);
+            VisitNode(statement);
             if (isReturning || loopJump != LoopJump.None)
             {
                 return;
@@ -344,7 +359,7 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private void EvaluateAndDiscard(Expression expression)
     {
-        expression.Accept(this);
+        VisitNode(expression);
         if (expression.ResultType is not null)
         {
             values.Pop();
@@ -356,7 +371,7 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private bool EvaluateCondition(Expression condition)
     {
-        condition.Accept(this);
+        VisitNode(condition);
         return values.Pop().AsBool();
     }
 
@@ -366,7 +381,7 @@ public class AstEvaluator : IAstVisitor
     /// <returns><c>false</c>, если цикл нужно завершить: выполнена инструкция break или return.</returns>
     private bool ExecuteLoopBody(BlockStatement body)
     {
-        body.Accept(this);
+        VisitNode(body);
 
         bool isBreak = loopJump == LoopJump.Break;
         loopJump = LoopJump.None;
@@ -414,11 +429,6 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private void CallFunction(FunctionDeclaration function)
     {
-        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
-        {
-            throw new RuntimeException("переполнение стека вызовов");
-        }
-
         VariableScope callerScope = scope;
         scope = new VariableScope(parent: null);
         try
@@ -426,7 +436,7 @@ public class AstEvaluator : IAstVisitor
             // Последний аргумент лежит на вершине стека, поэтому параметры получают значения в обратном порядке.
             for (int i = function.Parameters.Count - 1; i >= 0; i--)
             {
-                function.Parameters[i].Accept(this);
+                VisitNode(function.Parameters[i]);
             }
 
             // Параметры и переменные тела функции находятся в одной области видимости.

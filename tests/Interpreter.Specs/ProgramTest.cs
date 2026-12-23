@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Text;
+
 using Xunit;
 
 namespace Interpreter.Specs;
@@ -38,7 +41,7 @@ public sealed class ProgramTest : IDisposable
         File.WriteAllText(sourcePath, "println(readInt() * 2);");
         Console.SetIn(new StringReader("21\n"));
 
-        int exitCode = Program.Main([sourcePath]);
+        int exitCode = Program.Run([sourcePath]);
 
         Assert.Equal(0, exitCode);
         Assert.Equal("42\n", output.ToString());
@@ -50,7 +53,7 @@ public sealed class ProgramTest : IDisposable
     {
         File.WriteAllText(sourcePath, "println(1 / 0);");
 
-        int exitCode = Program.Main([sourcePath]);
+        int exitCode = Program.Run([sourcePath]);
 
         Assert.Equal(1, exitCode);
         Assert.Equal(string.Empty, output.ToString());
@@ -58,9 +61,76 @@ public sealed class ProgramTest : IDisposable
     }
 
     [Fact]
+    public async Task Process_reads_and_writes_utf8()
+    {
+        await File.WriteAllTextAsync(sourcePath, "let s: str = readStr(); println(len(s)); println(s); 1 / 0;");
+        ProcessStartInfo startInfo = new("dotnet", [typeof(Program).Assembly.Location, sourcePath])
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+
+        using Process process = Process.Start(startInfo)!;
+        await process.StandardInput.WriteAsync("Привет🙂\n");
+        process.StandardInput.Close();
+        string actualOutput = await process.StandardOutput.ReadToEndAsync();
+        string actualError = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        Assert.Equal("7\nПривет🙂\n", actualOutput);
+        Assert.Equal("Ошибка выполнения: деление на ноль" + Environment.NewLine, actualError);
+        Assert.Equal(1, process.ExitCode);
+    }
+
+    [Fact]
+    public void Reports_empty_path()
+    {
+        int exitCode = Program.Run([string.Empty]);
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Не удалось прочитать файл ''", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(GetDeepProgramsData))]
+    public void Reports_too_deep_nesting(string code, string expectedReason)
+    {
+        File.WriteAllText(sourcePath, code);
+
+        int exitCode = Program.Run([sourcePath]);
+
+        Assert.Equal(1, exitCode);
+        Assert.EndsWith(expectedReason + Environment.NewLine, error.ToString(), StringComparison.Ordinal);
+    }
+
+    public static TheoryData<string, string> GetDeepProgramsData()
+    {
+        const int depth = 100_000;
+        const string tooDeep = "слишком глубокая вложенность";
+        string openParentheses = new('(', depth);
+        string closeParentheses = new(')', depth);
+
+        return new TheoryData<string, string>
+        {
+            { $"println({openParentheses}1{closeParentheses});", tooDeep },
+            { new string('-', depth) + "1;", tooDeep },
+            { new string('{', depth) + new string('}', depth), tooDeep },
+            { string.Concat(Enumerable.Repeat("x = ", depth)) + "1;", tooDeep },
+            { "if (true) { }" + string.Concat(Enumerable.Repeat(" else if (true) { }", depth)), tooDeep },
+
+            // Сумма разбирается без рекурсии, но её дерево глубокое, поэтому ошибку обнаруживает проверка семантики.
+            { "1" + string.Concat(Enumerable.Repeat(" + 1", depth)) + ";", tooDeep },
+        };
+    }
+
+    [Fact]
     public void Requires_exactly_one_argument()
     {
-        int exitCode = Program.Main([]);
+        int exitCode = Program.Run([]);
 
         Assert.Equal(1, exitCode);
         Assert.StartsWith("Использование: dotscript", error.ToString(), StringComparison.Ordinal);
@@ -71,7 +141,7 @@ public sealed class ProgramTest : IDisposable
     {
         string missingPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "missing.ds");
 
-        int exitCode = Program.Main([missingPath]);
+        int exitCode = Program.Run([missingPath]);
 
         Assert.Equal(1, exitCode);
         Assert.StartsWith($"Не удалось прочитать файл '{missingPath}'", error.ToString(), StringComparison.Ordinal);

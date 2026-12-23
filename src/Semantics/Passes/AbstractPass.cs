@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Ast;
 using Ast.Declarations;
 using Ast.Expressions;
@@ -21,7 +23,7 @@ public abstract class AbstractPass : IAstVisitor
     {
         foreach (FunctionDeclaration function in program.Functions)
         {
-            function.Accept(this);
+            VisitNode(function);
         }
 
         VisitAll(program.Statements);
@@ -38,8 +40,8 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(IndexExpression expression)
     {
-        expression.Target.Accept(this);
-        expression.Index.Accept(this);
+        VisitNode(expression.Target);
+        VisitNode(expression.Index);
     }
 
     public virtual void Visit(VariableAccessExpression expression)
@@ -48,24 +50,24 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(AssignmentExpression expression)
     {
-        expression.Value.Accept(this);
+        VisitNode(expression.Value);
     }
 
     public virtual void Visit(ElementAssignmentExpression expression)
     {
-        expression.Element.Accept(this);
-        expression.Value.Accept(this);
+        VisitNode(expression.Element);
+        VisitNode(expression.Value);
     }
 
     public virtual void Visit(UnaryOperationExpression expression)
     {
-        expression.Operand.Accept(this);
+        VisitNode(expression.Operand);
     }
 
     public virtual void Visit(BinaryOperationExpression expression)
     {
-        expression.Left.Accept(this);
-        expression.Right.Accept(this);
+        VisitNode(expression.Left);
+        VisitNode(expression.Right);
     }
 
     public virtual void Visit(FunctionCallExpression expression)
@@ -75,12 +77,12 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(ExpressionStatement statement)
     {
-        statement.Expression.Accept(this);
+        VisitNode(statement.Expression);
     }
 
     public virtual void Visit(DeclarationStatement statement)
     {
-        statement.Declaration.Accept(this);
+        VisitNode(statement.Declaration);
     }
 
     public virtual void Visit(BlockStatement statement)
@@ -90,27 +92,27 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(ReturnStatement statement)
     {
-        statement.Value?.Accept(this);
+        VisitNode(statement.Value);
     }
 
     public virtual void Visit(IfStatement statement)
     {
-        statement.Condition.Accept(this);
-        statement.ThenBranch.Accept(this);
-        statement.ElseBranch?.Accept(this);
+        VisitNode(statement.Condition);
+        VisitNode(statement.ThenBranch);
+        VisitNode(statement.ElseBranch);
     }
 
     public virtual void Visit(WhileStatement statement)
     {
-        statement.Condition.Accept(this);
+        VisitNode(statement.Condition);
         VisitLoopBody(statement.Body);
     }
 
     public virtual void Visit(ForStatement statement)
     {
-        statement.Initializer?.Accept(this);
-        statement.Condition.Accept(this);
-        statement.Step?.Accept(this);
+        VisitNode(statement.Initializer);
+        VisitNode(statement.Condition);
+        VisitNode(statement.Step);
         VisitLoopBody(statement.Body);
     }
 
@@ -124,7 +126,7 @@ public abstract class AbstractPass : IAstVisitor
 
     public virtual void Visit(VariableDeclaration declaration)
     {
-        declaration.InitialValue.Accept(this);
+        VisitNode(declaration.InitialValue);
     }
 
     public virtual void Visit(ParameterDeclaration declaration)
@@ -151,7 +153,7 @@ public abstract class AbstractPass : IAstVisitor
     /// </summary>
     protected virtual void VisitLoopBody(BlockStatement body)
     {
-        body.Accept(this);
+        VisitNode(body);
     }
 
     /// <summary>
@@ -160,7 +162,7 @@ public abstract class AbstractPass : IAstVisitor
     /// </summary>
     protected virtual void VisitFunctionBody(BlockStatement body)
     {
-        body.Accept(this);
+        VisitNode(body);
     }
 
     /// <summary>
@@ -170,7 +172,22 @@ public abstract class AbstractPass : IAstVisitor
     {
         foreach (AstNode node in nodes)
         {
-            node.Accept(this);
+            VisitNode(node);
         }
+    }
+
+    /// <summary>
+    ///  Обходит дочерний узел, если он есть.
+    ///  Все проходы обходят узлы через этот метод, поэтому глубина обхода проверяется в одном месте.
+    /// </summary>
+    /// <exception cref="SemanticException">Если стека не хватает для обхода вложенных узлов.</exception>
+    private void VisitNode(AstNode? node)
+    {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new SemanticException(SemanticErrors.NestingTooDeep());
+        }
+
+        node?.Accept(this);
     }
 }

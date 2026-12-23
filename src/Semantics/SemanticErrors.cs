@@ -123,6 +123,11 @@ public static class SemanticErrors
         return $"инструкция {statementName} допускается только внутри цикла";
     }
 
+    public static string NestingTooDeep()
+    {
+        return "слишком глубокая вложенность";
+    }
+
     private static string FormatArgumentCount(string functionName, string expected, int actual)
     {
         return $"функция '{functionName}' ожидает аргументов: {expected}, передано: {actual}";

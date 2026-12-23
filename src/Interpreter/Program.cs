@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Interpreter;
 
 /// <summary>
@@ -8,6 +10,25 @@ public static class Program
     private const int ErrorExitCode = 1;
 
     public static int Main(string[] args)
+    {
+        Encoding originalOutputEncoding = Console.OutputEncoding;
+        UseUnicode();
+        try
+        {
+            return Run(args);
+        }
+        finally
+        {
+            // Кодировка вывода — свойство окна консоли, которое остаётся после завершения программы.
+            Console.OutputEncoding = originalOutputEncoding;
+        }
+    }
+
+    /// <summary>
+    ///  Выполняет программу из файла со стандартными потоками, не меняя их кодировку.
+    /// </summary>
+    /// <returns>Код возврата процесса.</returns>
+    public static int Run(string[] args)
     {
         ConsoleEnvironment environment = new();
         if (args.Length != 1)
@@ -21,7 +42,7 @@ public static class Program
         {
             sourceCode = File.ReadAllText(args[0]);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             environment.WriteError($"Не удалось прочитать файл '{args[0]}': {exception.Message}");
             return ErrorExitCode;
@@ -29,5 +50,17 @@ public static class Program
 
         DotScriptInterpreter interpreter = new(environment);
         return interpreter.Run(sourceCode) ? 0 : ErrorExitCode;
+    }
+
+    /// <summary>
+    ///  Включает Unicode в стандартных потоках: в Windows кодировка по умолчанию зависит от языка системы
+    ///  и не содержит всех символов, допустимых в строках языка.
+    /// </summary>
+    private static void UseUnicode()
+    {
+        // Ввод из файла или канала читается в UTF-8. Окно консоли Windows надёжно передаёт символы Unicode только в UTF-16.
+        bool isWindowsConsole = OperatingSystem.IsWindows() && !Console.IsInputRedirected;
+        Console.InputEncoding = isWindowsConsole ? Encoding.Unicode : Encoding.UTF8;
+        Console.OutputEncoding = Encoding.UTF8;
     }
 }

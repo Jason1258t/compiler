@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Ast;
 using Ast.Declarations;
 using Ast.Expressions;
@@ -225,6 +227,7 @@ public class Parser
     /// </summary>
     private IfStatement ParseIfStatement()
     {
+        CheckNesting();
         Expect(TokenType.If, "if");
         Expression condition = ParseCondition();
         BlockStatement thenBranch = ParseBlock();
@@ -336,6 +339,7 @@ public class Parser
     /// </summary>
     private BlockStatement ParseBlock()
     {
+        CheckNesting();
         Expect(TokenType.OpenBrace, "{");
         List<Statement> statements = [];
         while (current.Type is not (TokenType.CloseBrace or TokenType.EndOfFile))
@@ -373,6 +377,7 @@ public class Parser
     /// </summary>
     private Expression ParseAssignmentExpression()
     {
+        CheckNesting();
         Expression left = ParseLogicalOrExpression();
         if (current.Type != TokenType.Assign)
         {
@@ -506,6 +511,7 @@ public class Parser
     /// </summary>
     private Expression ParseUnaryExpression()
     {
+        CheckNesting();
         UnaryOperation? operation = current.Type switch
         {
             TokenType.Minus => UnaryOperation.Minus,
@@ -623,6 +629,19 @@ public class Parser
         }
 
         return arguments;
+    }
+
+    /// <summary>
+    ///  Проверяет, что стека хватает для разбора вложенной конструкции.
+    ///  Вызывается в каждом методе, через который проходит рекурсия правил грамматики.
+    /// </summary>
+    /// <exception cref="SyntaxException">Если вложенность слишком глубокая.</exception>
+    private void CheckNesting()
+    {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new SyntaxException("слишком глубокая вложенность", current.Line, current.Column);
+        }
     }
 
     /// <summary>
