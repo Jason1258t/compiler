@@ -409,7 +409,7 @@ public class Parser
     }
 
     /// <summary>
-    ///  logical_and_expression = equality_expression , { "&&" , equality_expression } ;
+    ///  logical_and_expression = equality_expression , { "&amp;&amp;" , equality_expression } ;
     /// </summary>
     private Expression ParseLogicalAndExpression()
     {
@@ -621,14 +621,14 @@ public class Parser
     /// </summary>
     private List<Expression> ParseExpressionList()
     {
-        List<Expression> arguments = [ParseExpression()];
+        List<Expression> expressions = [ParseExpression()];
         while (current.Type == TokenType.Comma)
         {
             Advance();
-            arguments.Add(ParseExpression());
+            expressions.Add(ParseExpression());
         }
 
-        return arguments;
+        return expressions;
     }
 
     /// <summary>

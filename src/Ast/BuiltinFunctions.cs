@@ -58,21 +58,33 @@ public static class BuiltinFunctions
         return new BuiltinFunctionVariant([type], type);
     }
 
+    /// <summary>
+    ///  Перечисляет типы массивов, для которых объявляются варианты встроенных функций.
+    /// </summary>
     private static IEnumerable<DataType> ArrayVariants()
     {
         return Enum.GetValues<DataType>().Where(type => ArrayTypes.ElementType(type) is not null);
     }
 
+    /// <summary>
+    ///  Вариант <c>len</c> для массива указанного типа.
+    /// </summary>
     private static BuiltinFunctionVariant LengthVariant(DataType type)
     {
         return new BuiltinFunctionVariant([type], DataType.Int);
     }
 
+    /// <summary>
+    ///  Вариант <c>slice</c>, возвращающий массив того же типа, что и первый аргумент.
+    /// </summary>
     private static BuiltinFunctionVariant SliceVariant(DataType type)
     {
         return new BuiltinFunctionVariant([type, DataType.Int, DataType.Int], type);
     }
 
+    /// <summary>
+    ///  Вариант <c>newArray</c> для заданного типа результата. Второй аргумент задаёт значение элемента.
+    /// </summary>
     private static BuiltinFunctionVariant NewArrayVariant(DataType type)
     {
         return new BuiltinFunctionVariant([DataType.Int, ArrayTypes.ElementType(type)!.Value], type);

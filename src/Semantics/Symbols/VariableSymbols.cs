@@ -10,6 +10,9 @@ internal sealed class VariableSymbols
 {
     private readonly Dictionary<string, AbstractVariableDeclaration> variables = [];
 
+    /// <summary>
+    ///  Создаёт таблицу переменных для текущей области видимости.
+    /// </summary>
     /// <param name="parent">Внешняя область видимости либо <c>null</c> для самой внешней области.</param>
     public VariableSymbols(VariableSymbols? parent)
     {

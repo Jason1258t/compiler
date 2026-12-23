@@ -39,6 +39,9 @@ public class AstEvaluator : IAstVisitor
     /// </summary>
     private LoopJump loopJump;
 
+    /// <summary>
+    ///  Создаёт интерпретатор дерева с указанными встроенными функциями.
+    /// </summary>
     /// <param name="builtins">Встроенные функции, которым делегируются ввод и вывод.</param>
     public AstEvaluator(Builtins builtins)
     {

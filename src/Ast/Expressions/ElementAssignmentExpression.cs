@@ -16,6 +16,9 @@ public sealed class ElementAssignmentExpression : Expression
     /// </summary>
     public IndexExpression Element { get; }
 
+    /// <summary>
+    ///  Правая часть присваивания. Вычисляется после массива и индекса.
+    /// </summary>
     public Expression Value { get; }
 
     public override void Accept(IAstVisitor visitor)

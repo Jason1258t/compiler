@@ -11,6 +11,8 @@ public readonly record struct Value
 {
     // double точно представляет любое 32-битное целое. Для bool используются 0 и 1.
     private readonly double number;
+
+    // Ссылка на строку или общее хранилище элементов массива. Для чисел и логических значений равна null.
     private readonly object? reference;
 
     private Value(DataType type, double number = 0, object? reference = null)
@@ -32,6 +34,10 @@ public readonly record struct Value
         return new Value(DataType.Float, value);
     }
 
+    /// <summary>
+    ///  Создаёт строковое значение без копирования строки.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Если строка равна <c>null</c>.</exception>
     public static Value FromString(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -43,6 +49,9 @@ public readonly record struct Value
         return new Value(DataType.Bool, value ? 1 : 0);
     }
 
+    /// <summary>
+    ///  Возвращает целое число.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public int AsInt()
     {
@@ -50,6 +59,9 @@ public readonly record struct Value
         return (int)number;
     }
 
+    /// <summary>
+    ///  Возвращает число с плавающей точкой.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public double AsFloat()
     {
@@ -57,6 +69,9 @@ public readonly record struct Value
         return number;
     }
 
+    /// <summary>
+    ///  Возвращает логическое значение.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public bool AsBool()
     {
@@ -64,6 +79,9 @@ public readonly record struct Value
         return number != 0;
     }
 
+    /// <summary>
+    ///  Возвращает строку.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public string AsString()
     {

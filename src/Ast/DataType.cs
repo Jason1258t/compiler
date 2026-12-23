@@ -25,8 +25,23 @@ public enum DataType
     /// </summary>
     Str,
 
+    /// <summary>
+    ///  Массив целых чисел <c>int[]</c>.
+    /// </summary>
     IntArray,
+
+    /// <summary>
+    ///  Массив чисел с плавающей точкой <c>float[]</c>.
+    /// </summary>
     FloatArray,
+
+    /// <summary>
+    ///  Массив логических значений <c>bool[]</c>.
+    /// </summary>
     BoolArray,
+
+    /// <summary>
+    ///  Массив строк <c>str[]</c>.
+    /// </summary>
     StrArray,
 }

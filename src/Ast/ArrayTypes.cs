@@ -5,6 +5,9 @@ namespace Ast;
 /// </summary>
 public static class ArrayTypes
 {
+    /// <summary>
+    ///  Возвращает тип элемента массива или <c>null</c>, если передан скалярный тип.
+    /// </summary>
     public static DataType? ElementType(DataType type)
     {
         return type switch
@@ -17,6 +20,9 @@ public static class ArrayTypes
         };
     }
 
+    /// <summary>
+    ///  Возвращает тип массива с указанным типом элемента. Для вложенного массива возвращает <c>null</c>.
+    /// </summary>
     public static DataType? Of(DataType elementType)
     {
         return elementType switch
