@@ -7,7 +7,7 @@ namespace Semantics.Passes;
 
 /// <summary>
 ///  Проверяет, что тип значения совпадает с типом места, куда оно записывается:
-///  переменной при инициализации и присваивании, параметра при вызове функции, результата функции в <c>return</c>.
+///  переменной при инициализации и присваивании, элемента массива при присваивании, параметра при вызове функции, результата функции в <c>return</c>.
 ///  Проверяет, что условия ветвлений и циклов имеют тип <c>bool</c>.
 /// </summary>
 public sealed class CheckTypesPass : AbstractPass
@@ -16,6 +16,12 @@ public sealed class CheckTypesPass : AbstractPass
     {
         base.Visit(expression);
         TypeRules.Expect(expression.Value, expression.Variable.Type);
+    }
+
+    public override void Visit(ElementAssignmentExpression expression)
+    {
+        base.Visit(expression);
+        TypeRules.Expect(expression.Value, TypeRules.ExpectValue(expression.Element));
     }
 
     public override void Visit(FunctionCallExpression expression)

@@ -18,10 +18,20 @@ public static class StringOperations
         return length;
     }
 
+    /// <summary>
+    ///  Соединяет две строки в новую строку.
+    /// </summary>
+    /// <exception cref="RuntimeException">Если результат превышает наибольшую длину строки.</exception>
+    public static string Concat(string left, string right)
+    {
+        SequenceRules.CheckLength((long)left.Length + right.Length, "превышена наибольшая длина строки");
+        return left + right;
+    }
+
     public static string Substring(string text, int start, int length)
     {
         int count = Length(text);
-        if (start < 0 || start > count || length < 0 || length > count - start)
+        if (!SequenceRules.IsValidRange(start, length, count))
         {
             throw new RuntimeException("границы подстроки выходят за пределы строки");
         }

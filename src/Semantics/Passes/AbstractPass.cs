@@ -51,6 +51,12 @@ public abstract class AbstractPass : IAstVisitor
         expression.Value.Accept(this);
     }
 
+    public virtual void Visit(ElementAssignmentExpression expression)
+    {
+        expression.Element.Accept(this);
+        expression.Value.Accept(this);
+    }
+
     public virtual void Visit(UnaryOperationExpression expression)
     {
         expression.Operand.Accept(this);

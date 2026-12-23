@@ -79,6 +79,15 @@ public sealed class AstPrinter : IAstVisitor
         text.Append(')');
     }
 
+    public void Visit(ElementAssignmentExpression expression)
+    {
+        text.Append('(');
+        expression.Element.Accept(this);
+        text.Append(" = ");
+        expression.Value.Accept(this);
+        text.Append(')');
+    }
+
     public void Visit(UnaryOperationExpression expression)
     {
         text.Append('(').Append(OperationSymbols.Of(expression.Operation));

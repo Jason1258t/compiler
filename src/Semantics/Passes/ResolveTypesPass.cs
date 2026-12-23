@@ -22,7 +22,7 @@ public sealed class ResolveTypesPass : AbstractPass
         base.Visit(expression);
         DataType elementType = expression.ExplicitElementType ?? TypeRules.ExpectValue(expression.Elements[0]);
         expression.ResultType = ArrayTypes.Of(elementType)
-            ?? throw new SemanticException("элементы массива должны иметь скалярный тип");
+            ?? throw new SemanticException(SemanticErrors.NonScalarArrayElement());
 
         foreach (Expression element in expression.Elements)
         {
@@ -35,7 +35,7 @@ public sealed class ResolveTypesPass : AbstractPass
         base.Visit(expression);
         DataType targetType = TypeRules.ExpectValue(expression.Target);
         expression.ResultType = ArrayTypes.ElementType(targetType)
-            ?? throw new SemanticException($"индексация требует массив, получено значение типа {DataTypeNames.Of(targetType)}");
+            ?? throw new SemanticException(SemanticErrors.NotIndexable(targetType));
         TypeRules.Expect(expression.Index, DataType.Int);
     }
 
@@ -49,6 +49,12 @@ public sealed class ResolveTypesPass : AbstractPass
     {
         base.Visit(expression);
         expression.ResultType = expression.Variable.Type;
+    }
+
+    public override void Visit(ElementAssignmentExpression expression)
+    {
+        base.Visit(expression);
+        expression.ResultType = expression.Element.ResultType;
     }
 
     public override void Visit(UnaryOperationExpression expression)

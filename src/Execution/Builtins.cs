@@ -31,6 +31,7 @@ public class Builtins
             { BuiltinFunctions.ReadStr, arguments => Value.FromString(ReadLine()) },
             { BuiltinFunctions.Length, arguments => Length(arguments[0]) },
             { BuiltinFunctions.Slice, Slice },
+            { BuiltinFunctions.NewArray, NewArray },
             { BuiltinFunctions.Substring, Substring },
         };
     }
@@ -134,15 +135,14 @@ public class Builtins
     private static Value? Slice(IReadOnlyList<Value> arguments)
     {
         Value source = arguments[0];
-        int start = arguments[1].AsInt();
-        int count = arguments[2].AsInt();
-        int length = source.AsArray().Length;
-        if (start < 0 || start > length || count < 0 || count > length - start)
-        {
-            throw new RuntimeException("границы среза выходят за пределы массива");
-        }
+        Value[] items = ArrayOperations.Slice(source.AsArray(), arguments[1].AsInt(), arguments[2].AsInt());
+        return Value.FromArray(source.Type, items);
+    }
 
-        return Value.FromArray(source.Type, [.. source.AsArray().AsSpan(start, count)]);
+    private static Value? NewArray(IReadOnlyList<Value> arguments)
+    {
+        Value value = arguments[1];
+        return Value.FromArray(ArrayTypes.Of(value.Type)!.Value, ArrayOperations.Create(arguments[0].AsInt(), value));
     }
 
     private static Value? Substring(IReadOnlyList<Value> arguments)

@@ -21,6 +21,8 @@ public interface IAstVisitor
 
     void Visit(AssignmentExpression expression);
 
+    void Visit(ElementAssignmentExpression expression);
+
     void Visit(UnaryOperationExpression expression);
 
     void Visit(BinaryOperationExpression expression);

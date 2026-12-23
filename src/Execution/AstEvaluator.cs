@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
 using Ast;
@@ -75,14 +74,14 @@ public class AstEvaluator : IAstVisitor
 
     public void Visit(ArrayExpression expression)
     {
-        ImmutableArray<Value>.Builder items = ImmutableArray.CreateBuilder<Value>(expression.Elements.Count);
-        foreach (Expression element in expression.Elements)
+        Value[] items = new Value[expression.Elements.Count];
+        for (int i = 0; i < items.Length; i++)
         {
-            element.Accept(this);
-            items.Add(values.Pop());
+            expression.Elements[i].Accept(this);
+            items[i] = values.Pop();
         }
 
-        values.Push(Value.FromArray(expression.ResultType!.Value, items.MoveToImmutable()));
+        values.Push(Value.FromArray(expression.ResultType!.Value, items));
     }
 
     public void Visit(IndexExpression expression)
@@ -90,13 +89,9 @@ public class AstEvaluator : IAstVisitor
         expression.Target.Accept(this);
         expression.Index.Accept(this);
         int index = values.Pop().AsInt();
-        ImmutableArray<Value> array = values.Pop().AsArray();
-        if (index < 0 || index >= array.Length)
-        {
-            throw new RuntimeException("индекс выходит за пределы массива");
-        }
+        Value[] items = values.Pop().AsArray();
 
-        values.Push(array[index]);
+        values.Push(ArrayOperations.GetElement(items, index));
     }
 
     public void Visit(VariableAccessExpression expression)
@@ -109,6 +104,20 @@ public class AstEvaluator : IAstVisitor
         // Присвоенное значение остаётся на стеке как значение выражения присваивания.
         expression.Value.Accept(this);
         scope.Assign(expression.VariableName, values.Peek());
+    }
+
+    public void Visit(ElementAssignmentExpression expression)
+    {
+        // Массив, индекс и значение вычисляются слева направо, поэтому значение оказывается на вершине стека.
+        expression.Element.Target.Accept(this);
+        expression.Element.Index.Accept(this);
+        expression.Value.Accept(this);
+        Value value = values.Pop();
+        int index = values.Pop().AsInt();
+        Value[] items = values.Pop().AsArray();
+
+        ArrayOperations.SetElement(items, index, value);
+        values.Push(value);
     }
 
     public void Visit(UnaryOperationExpression expression)
@@ -143,9 +152,9 @@ public class AstEvaluator : IAstVisitor
         {
             BinaryOperation.Equal => Value.FromBool(left == right),
             BinaryOperation.NotEqual => Value.FromBool(left != right),
-            BinaryOperation.Add when left.Type == DataType.Str => Value.FromString(left.AsString() + right.AsString()),
+            BinaryOperation.Add when left.Type == DataType.Str => Value.FromString(StringOperations.Concat(left.AsString(), right.AsString())),
             BinaryOperation.Add when ArrayTypes.ElementType(left.Type) is not null =>
-                Value.FromArray(left.Type, left.AsArray().AddRange(right.AsArray())),
+                Value.FromArray(left.Type, ArrayOperations.Concat(left.AsArray(), right.AsArray())),
             _ when left.Type == DataType.Float => EvaluateFloatOperation(expression.Operation, left.AsFloat(), right.AsFloat()),
             _ => EvaluateIntegerOperation(expression.Operation, left.AsInt(), right.AsInt()),
         });

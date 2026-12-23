@@ -369,7 +369,7 @@ public class Parser
 
     /// <summary>
     ///  assignment_expression = logical_or_expression , [ "=" , assignment_expression ] ;
-    ///  Левым операндом присваивания может быть только имя переменной.
+    ///  Левым операндом присваивания может быть только переменная или элемент массива.
     /// </summary>
     private Expression ParseAssignmentExpression()
     {
@@ -379,15 +379,17 @@ public class Parser
             return left;
         }
 
-        if (left is not VariableAccessExpression variable)
+        if (left is not (VariableAccessExpression or IndexExpression))
         {
-            throw new SyntaxException("слева от '=' ожидалось имя переменной", current.Line, current.Column);
+            throw new SyntaxException("слева от '=' ожидалась переменная или элемент массива", current.Line, current.Column);
         }
 
         Advance();
         Expression value = ParseAssignmentExpression();
 
-        return new AssignmentExpression(variable.Name, value);
+        return left is IndexExpression element
+            ? new ElementAssignmentExpression(element, value)
+            : new AssignmentExpression(((VariableAccessExpression)left).Name, value);
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace Ast.Expressions;
 public enum BinaryOperation
 {
     /// <summary>
-    ///  Сложение <c>+</c>.
+    ///  Сложение чисел, конкатенация строк или соединение массивов <c>+</c>.
     /// </summary>
     Add,
 

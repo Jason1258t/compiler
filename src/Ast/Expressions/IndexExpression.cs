@@ -1,7 +1,7 @@
 namespace Ast.Expressions;
 
 /// <summary>
-///  Чтение элемента массива по индексу.
+///  Элемент массива с указанным индексом.
 /// </summary>
 public sealed class IndexExpression : Expression
 {

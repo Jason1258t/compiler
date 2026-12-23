@@ -21,6 +21,7 @@ public static class BuiltinFunctions
     public const string Length = "len";
     public const string Substring = "substring";
     public const string Slice = "slice";
+    public const string NewArray = "newArray";
 
     public static readonly IReadOnlyList<BuiltinFunction> All =
     [
@@ -37,6 +38,7 @@ public static class BuiltinFunctions
         new(ReadStr, [new BuiltinFunctionVariant([], DataType.Str)]),
         new(Length, [new BuiltinFunctionVariant([DataType.Str], DataType.Int), .. ArrayVariants().Select(LengthVariant)]),
         new(Slice, [.. ArrayVariants().Select(SliceVariant)]),
+        new(NewArray, [.. ArrayVariants().Select(NewArrayVariant)]),
         new(Substring, [new BuiltinFunctionVariant([DataType.Str, DataType.Int, DataType.Int], DataType.Str)]),
     ];
 
@@ -69,5 +71,10 @@ public static class BuiltinFunctions
     private static BuiltinFunctionVariant SliceVariant(DataType type)
     {
         return new BuiltinFunctionVariant([type, DataType.Int, DataType.Int], type);
+    }
+
+    private static BuiltinFunctionVariant NewArrayVariant(DataType type)
+    {
+        return new BuiltinFunctionVariant([DataType.Int, ArrayTypes.ElementType(type)!.Value], type);
     }
 }

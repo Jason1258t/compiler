@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Globalization;
 
 using Ast;
@@ -14,7 +13,7 @@ public readonly record struct Value
     private readonly double floatValue;
     private readonly bool boolValue;
     private readonly string? stringValue;
-    private readonly ImmutableArray<Value> arrayValue;
+    private readonly Value[]? arrayValue;
 
     private Value(
         DataType type,
@@ -22,7 +21,7 @@ public readonly record struct Value
         double floatValue = 0.0,
         bool boolValue = false,
         string? stringValue = null,
-        ImmutableArray<Value> arrayValue = default
+        Value[]? arrayValue = null
     )
     {
         Type = type;
@@ -99,19 +98,21 @@ public readonly record struct Value
         };
     }
 
-    internal static Value FromArray(DataType type, ImmutableArray<Value> items)
+    /// <summary>
+    ///  Создаёт значение, которое ссылается на переданное хранилище элементов, не копируя его.
+    /// </summary>
+    internal static Value FromArray(DataType type, Value[] items)
     {
         return new Value(type, arrayValue: items);
     }
 
-    internal ImmutableArray<Value> AsArray()
+    /// <summary>
+    ///  Возвращает хранилище элементов массива, общее для всех ссылок на этот массив.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Если значение не является массивом.</exception>
+    internal Value[] AsArray()
     {
-        if (arrayValue.IsDefault)
-        {
-            throw new InvalidOperationException($"Ожидался массив, получено значение типа {Type}");
-        }
-
-        return arrayValue;
+        return arrayValue ?? throw new InvalidOperationException($"Ожидался массив, получено значение типа {Type}");
     }
 
     /// <summary>
