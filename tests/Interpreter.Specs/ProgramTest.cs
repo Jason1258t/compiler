@@ -86,6 +86,84 @@ public sealed class ProgramTest : IDisposable
         Assert.Equal(1, process.ExitCode);
     }
 
+    [Theory]
+    [InlineData("readStr")]
+    [InlineData("readInt")]
+    [InlineData("readFloat")]
+    public void Ctrl_z_on_its_own_line_ends_input(string function)
+    {
+        File.WriteAllText(sourcePath, $"println({function}());");
+        Console.SetIn(new StringReader("\u001A\r\n42\n"));
+
+        Assert.Equal(1, Program.Run([sourcePath]));
+        Assert.Empty(output.ToString());
+        Assert.Equal("Ошибка выполнения: ввод закончился" + Environment.NewLine, error.ToString());
+    }
+
+    [Fact]
+    public void Ctrl_z_inside_a_line_is_data()
+    {
+        File.WriteAllText(sourcePath, "print(readStr());");
+        Console.SetIn(new StringReader("a\u001Ab\n"));
+
+        Assert.Equal(0, Program.Run([sourcePath]));
+        Assert.Equal("a\u001Ab", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("1;", 0)]
+    [InlineData("1 / 0;", 1)]
+    public void Main_restores_both_encodings(string code, int expectedExitCode)
+    {
+        File.WriteAllText(sourcePath, code);
+        Encoding inputEncoding = Console.InputEncoding;
+        Encoding outputEncoding = Console.OutputEncoding;
+        try
+        {
+            Encoding legacy = CodePagesEncodingProvider.Instance.GetEncoding(866)!;
+            Console.InputEncoding = legacy;
+            Console.OutputEncoding = legacy;
+
+            Assert.Equal(expectedExitCode, Program.Main([sourcePath]));
+            Assert.Equal(866, Console.InputEncoding.CodePage);
+            Assert.Equal(866, Console.OutputEncoding.CodePage);
+        }
+        finally
+        {
+            Console.InputEncoding = inputEncoding;
+            Console.OutputEncoding = outputEncoding;
+        }
+    }
+
+    [Fact]
+    public async Task Process_reports_insufficient_memory_for_multiple_arrays()
+    {
+        await File.WriteAllTextAsync(sourcePath, """
+            let a: int[] = newArray(2000000, 7);
+            println(a[0]);
+            let b: int[] = newArray(2000000, 8);
+            println(a[0] + b[0]);
+            """);
+        ProcessStartInfo startInfo = new("dotnet", [typeof(Program).Assembly.Location, sourcePath])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+
+        // Два массива по 48 МБ вместе не помещаются в кучу размером 64 МиБ.
+        startInfo.Environment["DOTNET_GCHeapHardLimit"] = "4000000";
+        using Process process = Process.Start(startInfo)!;
+        string actualOutput = await process.StandardOutput.ReadToEndAsync();
+        string actualError = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        Assert.Equal("7\n", actualOutput);
+        Assert.Equal("Ошибка выполнения: недостаточно памяти" + Environment.NewLine, actualError);
+        Assert.Equal(1, process.ExitCode);
+    }
+
     [Fact]
     public void Reports_empty_path()
     {

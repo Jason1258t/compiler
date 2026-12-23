@@ -11,15 +11,17 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        Encoding originalInputEncoding = Console.InputEncoding;
         Encoding originalOutputEncoding = Console.OutputEncoding;
-        UseUnicode();
         try
         {
+            UseUnicode();
             return Run(args);
         }
         finally
         {
-            // Кодировка вывода — свойство окна консоли, которое остаётся после завершения программы.
+            // Обе кодировки сохраняются в окне консоли после завершения программы.
+            Console.InputEncoding = originalInputEncoding;
             Console.OutputEncoding = originalOutputEncoding;
         }
     }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Execution;
@@ -7,15 +8,12 @@ namespace Execution;
 /// </summary>
 public static class StringOperations
 {
+    // Ключи слабые, поэтому индекс не продлевает время жизни строки.
+    private static readonly ConditionalWeakTable<string, CodePointIndex> Indices = new();
+
     public static int Length(string text)
     {
-        int length = 0;
-        foreach (Rune rune in text.EnumerateRunes())
-        {
-            length++;
-        }
-
-        return length;
+        return GetIndex(text).Length;
     }
 
     /// <summary>
@@ -30,32 +28,63 @@ public static class StringOperations
 
     public static string Substring(string text, int start, int length)
     {
-        int count = Length(text);
-        if (!SequenceRules.IsValidRange(start, length, count))
+        CodePointIndex index = GetIndex(text);
+        if (!SequenceRules.IsValidRange(start, length, index.Length))
         {
             throw new RuntimeException("границы подстроки выходят за пределы строки");
         }
 
-        int index = 0;
-        int offset = 0;
-        int startOffset = 0;
-        foreach (Rune rune in text.EnumerateRunes())
+        return text[index.Offset(text, start)..index.Offset(text, start + length)];
+    }
+
+    private static CodePointIndex GetIndex(string text)
+    {
+        return Indices.GetValue(text, static value => new CodePointIndex(value));
+    }
+
+    private sealed class CodePointIndex
+    {
+        private const int Step = 64;
+        private readonly int[]? offsets;
+
+        public CodePointIndex(string text)
         {
-            if (index == start)
+            if (!text.AsSpan().ContainsAnyInRange('\uD800', '\uDBFF'))
             {
-                startOffset = offset;
+                Length = text.Length;
+                return;
             }
 
-            if (index == start + length)
+            // Для строк с суррогатными парами запоминаем начало каждого блока кодовых точек.
+            offsets = new int[(text.Length / Step) + 1];
+            int offset = 0;
+            foreach (Rune rune in text.EnumerateRunes())
             {
-                break;
+                offset += rune.Utf16SequenceLength;
+                Length++;
+                if (Length % Step == 0)
+                {
+                    offsets[Length / Step] = offset;
+                }
             }
-
-            offset += rune.Utf16SequenceLength;
-            index++;
         }
 
-        // Начало на конце строки допустимо только для пустой подстроки.
-        return start == count ? string.Empty : text[startOffset..offset];
+        public int Length { get; }
+
+        public int Offset(string text, int position)
+        {
+            if (offsets is null)
+            {
+                return position;
+            }
+
+            int offset = offsets[position / Step];
+            for (int remaining = position % Step; remaining > 0; remaining--)
+            {
+                offset += char.IsSurrogatePair(text, offset) ? 2 : 1;
+            }
+
+            return offset;
+        }
     }
 }

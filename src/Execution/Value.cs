@@ -9,78 +9,66 @@ namespace Execution;
 /// </summary>
 public readonly record struct Value
 {
-    private readonly int intValue;
-    private readonly double floatValue;
-    private readonly bool boolValue;
-    private readonly string? stringValue;
-    private readonly Value[]? arrayValue;
+    // double точно представляет любое 32-битное целое. Для bool используются 0 и 1.
+    private readonly double number;
+    private readonly object? reference;
 
-    private Value(
-        DataType type,
-        int intValue = 0,
-        double floatValue = 0.0,
-        bool boolValue = false,
-        string? stringValue = null,
-        Value[]? arrayValue = null
-    )
+    private Value(DataType type, double number = 0, object? reference = null)
     {
         Type = type;
-        this.intValue = intValue;
-        this.floatValue = floatValue;
-        this.boolValue = boolValue;
-        this.stringValue = stringValue;
-        this.arrayValue = arrayValue;
+        this.number = number;
+        this.reference = reference;
     }
 
     public DataType Type { get; }
 
     public static Value FromInt(int value)
     {
-        return new Value(DataType.Int, intValue: value);
+        return new Value(DataType.Int, value);
     }
 
     public static Value FromFloat(double value)
     {
-        return new Value(DataType.Float, floatValue: value);
+        return new Value(DataType.Float, value);
     }
 
     public static Value FromString(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return new Value(DataType.Str, stringValue: value);
+        return new Value(DataType.Str, reference: value);
     }
 
     public static Value FromBool(bool value)
     {
-        return new Value(DataType.Bool, boolValue: value);
+        return new Value(DataType.Bool, value ? 1 : 0);
     }
 
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public int AsInt()
     {
         CheckType(DataType.Int);
-        return intValue;
+        return (int)number;
     }
 
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public double AsFloat()
     {
         CheckType(DataType.Float);
-        return floatValue;
+        return number;
     }
 
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public bool AsBool()
     {
         CheckType(DataType.Bool);
-        return boolValue;
+        return number != 0;
     }
 
     /// <exception cref="InvalidOperationException">Если значение имеет другой тип.</exception>
     public string AsString()
     {
         CheckType(DataType.Str);
-        return stringValue!;
+        return (string)reference!;
     }
 
     /// <summary>
@@ -90,10 +78,10 @@ public readonly record struct Value
     {
         return Type switch
         {
-            DataType.Int => intValue.ToString(CultureInfo.InvariantCulture),
-            DataType.Float => FormatFloat(floatValue),
-            DataType.Bool => boolValue ? "true" : "false",
-            DataType.Str => stringValue!,
+            DataType.Int => ((int)number).ToString(CultureInfo.InvariantCulture),
+            DataType.Float => FormatFloat(number),
+            DataType.Bool => number != 0 ? "true" : "false",
+            DataType.Str => (string)reference!,
             _ => throw new InvalidOperationException($"Неизвестный тип значения {Type}"),
         };
     }
@@ -103,7 +91,7 @@ public readonly record struct Value
     /// </summary>
     internal static Value FromArray(DataType type, Value[] items)
     {
-        return new Value(type, arrayValue: items);
+        return new Value(type, reference: items);
     }
 
     /// <summary>
@@ -112,7 +100,7 @@ public readonly record struct Value
     /// <exception cref="InvalidOperationException">Если значение не является массивом.</exception>
     internal Value[] AsArray()
     {
-        return arrayValue ?? throw new InvalidOperationException($"Ожидался массив, получено значение типа {Type}");
+        return reference as Value[] ?? throw new InvalidOperationException($"Ожидался массив, получено значение типа {Type}");
     }
 
     /// <summary>

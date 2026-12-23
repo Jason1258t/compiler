@@ -9,7 +9,9 @@ public class ConsoleEnvironment : IEnvironment
 {
     public string? ReadLine()
     {
-        return Console.In.ReadLine();
+        // При чтении в UTF-16 Windows может передать Ctrl+Z как обычный символ.
+        string? line = Console.In.ReadLine();
+        return line == "\u001A" ? null : line;
     }
 
     public void Write(string text)

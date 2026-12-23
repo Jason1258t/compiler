@@ -41,6 +41,12 @@ public class DotScriptInterpreter
             evaluator.Execute(program);
             return true;
         }
+        catch (OutOfMemoryException)
+        {
+            // Лимит длины отдельного массива не ограничивает суммарную память программы.
+            environment.WriteError("Ошибка выполнения: недостаточно памяти");
+            return false;
+        }
         catch (Exception exception) when (exception is LexicalException or SyntaxException or SemanticException or RuntimeException)
         {
             environment.WriteError(exception.Message);
