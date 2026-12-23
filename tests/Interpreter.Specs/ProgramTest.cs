@@ -93,7 +93,9 @@ public sealed class ProgramTest : IDisposable
         File.WriteAllText(sourcePath, $"println({function}());");
         Console.SetIn(new StringReader("\u001A\r\n42\n"));
 
-        Assert.Equal(1, Program.Run([sourcePath]));
+        int exitCode = Program.Run([sourcePath]);
+
+        Assert.Equal(1, exitCode);
         Assert.Empty(output.ToString());
         Assert.Equal("Ошибка выполнения: ввод закончился" + Environment.NewLine, error.ToString());
     }
@@ -114,7 +116,9 @@ public sealed class ProgramTest : IDisposable
         File.WriteAllText(sourcePath, "print(readStr());");
         Console.SetIn(new StringReader("a\u001Ab\n"));
 
-        Assert.Equal(0, Program.Run([sourcePath]));
+        int exitCode = Program.Run([sourcePath]);
+
+        Assert.Equal(0, exitCode);
         Assert.Equal("a\u001Ab", output.ToString());
     }
 
@@ -125,21 +129,28 @@ public sealed class ProgramTest : IDisposable
         File.WriteAllText(sourcePath, code);
         Encoding inputEncoding = Console.InputEncoding;
         Encoding outputEncoding = Console.OutputEncoding;
+        int exitCode;
+        int actualInputCodePage;
+        int actualOutputCodePage;
         try
         {
             Encoding legacy = CodePagesEncodingProvider.Instance.GetEncoding(866)!;
             Console.InputEncoding = legacy;
             Console.OutputEncoding = legacy;
 
-            Assert.Equal(expectedExitCode, Program.Main([sourcePath]));
-            Assert.Equal(866, Console.InputEncoding.CodePage);
-            Assert.Equal(866, Console.OutputEncoding.CodePage);
+            exitCode = Program.Main([sourcePath]);
+            actualInputCodePage = Console.InputEncoding.CodePage;
+            actualOutputCodePage = Console.OutputEncoding.CodePage;
         }
         finally
         {
             Console.InputEncoding = inputEncoding;
             Console.OutputEncoding = outputEncoding;
         }
+
+        Assert.Equal(expectedExitCode, exitCode);
+        Assert.Equal(866, actualInputCodePage);
+        Assert.Equal(866, actualOutputCodePage);
     }
 
     public static TheoryData<string, int> GetEncodingRestorationData()

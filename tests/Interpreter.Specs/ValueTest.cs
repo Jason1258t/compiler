@@ -11,27 +11,97 @@ public class ValueTest
     [Fact]
     public void Array_element_fits_in_24_bytes()
     {
-        Assert.InRange(Unsafe.SizeOf<Value>(), 1, 24);
+        int actual = Unsafe.SizeOf<Value>();
+
+        Assert.InRange(actual, 1, 24);
+    }
+
+    [Theory]
+    [MemberData(nameof(GetImplicitConversionsData))]
+    public void Shared_storage_does_not_allow_implicit_conversions(Value value, Func<Value, object> convert)
+    {
+        Exception? exception = Record.Exception(() => convert(value));
+
+        Assert.IsType<InvalidOperationException>(exception);
+    }
+
+    [Theory]
+    [MemberData(nameof(GetIntegersData))]
+    public void Integer_value_preserves_precision(int expected)
+    {
+        Value value = Value.FromInt(expected);
+
+        int actual = value.AsInt();
+
+        Assert.Equal(expected, actual);
     }
 
     [Fact]
-    public void Shared_storage_does_not_allow_implicit_conversions()
+    public void Float_value_preserves_precision()
     {
-        Assert.Throws<InvalidOperationException>(() => Value.FromInt(1).AsFloat());
-        Assert.Throws<InvalidOperationException>(() => Value.FromFloat(1).AsInt());
-        Assert.Throws<InvalidOperationException>(() => Value.FromInt(1).AsBool());
-        Assert.Throws<InvalidOperationException>(() => Value.FromBool(true).AsString());
+        Value value = Value.FromFloat(double.MaxValue);
+
+        double actual = value.AsFloat();
+
+        Assert.Equal(double.MaxValue, actual);
     }
 
     [Fact]
-    public void Scalar_values_preserve_type_and_precision()
+    public void Float_value_preserves_sign_of_zero()
     {
-        Assert.Equal(int.MinValue, Value.FromInt(int.MinValue).AsInt());
-        Assert.Equal(int.MaxValue, Value.FromInt(int.MaxValue).AsInt());
-        Assert.Equal(double.MaxValue, Value.FromFloat(double.MaxValue).AsFloat());
-        Assert.True(double.IsNegative(Value.FromFloat(-0.0).AsFloat()));
-        Assert.NotEqual(Value.FromBool(true), Value.FromInt(1));
-        Assert.NotEqual(Value.FromInt(1), Value.FromFloat(1));
-        Assert.Equal(Value.FromString("abc"), Value.FromString(new string(['a', 'b', 'c'])));
+        Value value = Value.FromFloat(-0.0);
+
+        double actual = value.AsFloat();
+
+        Assert.True(double.IsNegative(actual));
+    }
+
+    [Theory]
+    [MemberData(nameof(GetValuesOfDifferentTypesData))]
+    public void Values_of_different_types_are_not_equal(Value left, Value right)
+    {
+        bool areEqual = left.Equals(right);
+
+        Assert.False(areEqual);
+    }
+
+    [Fact]
+    public void Strings_are_compared_by_content()
+    {
+        Value left = Value.FromString("abc");
+        Value right = Value.FromString(new string(['a', 'b', 'c']));
+
+        bool areEqual = left.Equals(right);
+
+        Assert.True(areEqual);
+    }
+
+    public static TheoryData<Value, Func<Value, object>> GetImplicitConversionsData()
+    {
+        return new TheoryData<Value, Func<Value, object>>
+        {
+            { Value.FromInt(1), value => value.AsFloat() },
+            { Value.FromFloat(1), value => value.AsInt() },
+            { Value.FromInt(1), value => value.AsBool() },
+            { Value.FromBool(true), value => value.AsString() },
+        };
+    }
+
+    public static TheoryData<int> GetIntegersData()
+    {
+        return new TheoryData<int>
+        {
+            int.MinValue,
+            int.MaxValue,
+        };
+    }
+
+    public static TheoryData<Value, Value> GetValuesOfDifferentTypesData()
+    {
+        return new TheoryData<Value, Value>
+        {
+            { Value.FromBool(true), Value.FromInt(1) },
+            { Value.FromInt(1), Value.FromFloat(1) },
+        };
     }
 }

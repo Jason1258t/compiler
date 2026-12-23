@@ -9,33 +9,70 @@ namespace Interpreter.Specs;
 public class StringOperationsTest
 {
     [Fact]
-    public void Substring_crosses_several_index_blocks()
+    public void Length_counts_code_points_in_several_index_blocks()
     {
-        string prefix = new('я', 63);
-        string middle = string.Concat(Enumerable.Repeat("🙂a", 65));
-        string text = prefix + middle + "𐐀";
+        string text = GetTextWithSeveralIndexBlocks();
 
-        Assert.Equal(194, StringOperations.Length(text));
-        Assert.Equal(middle, StringOperations.Substring(text, 63, 130));
-        Assert.Equal("𐐀", StringOperations.Substring(text, 193, 1));
-        Assert.Throws<RuntimeException>(() => StringOperations.Substring(text, 193, int.MaxValue));
+        int actual = StringOperations.Length(text);
+
+        Assert.Equal(194, actual);
+    }
+
+    [Theory]
+    [MemberData(nameof(GetSubstringsData))]
+    public void Substring_uses_code_points(string text, int start, int length, string expected)
+    {
+        string actual = StringOperations.Substring(text, start, length);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [MemberData(nameof(GetInvalidRangesData))]
+    public void Substring_rejects_range_outside_of_text(string text, int start, int length)
+    {
+        Exception? exception = Record.Exception(() => StringOperations.Substring(text, start, length));
+
+        Assert.IsType<RuntimeException>(exception);
     }
 
     [Theory]
     [MemberData(nameof(GetIndexingPatternsData))]
     public void Repeated_indexing_uses_code_points(string pattern)
     {
-        string text = string.Concat(Enumerable.Repeat(pattern, 1024));
-        int index = 0;
-        foreach (Rune rune in text.EnumerateRunes())
+        string text = RepeatPattern(pattern);
+        List<(int Length, string Symbol)> expected = [.. text.EnumerateRunes().Select(rune => (4096, rune.ToString()))];
+
+        List<(int Length, string Symbol)> actual = [];
+        for (int i = 0; i < expected.Count; i++)
         {
-            Assert.Equal(4096, StringOperations.Length(text));
-            Assert.Equal(rune.ToString(), StringOperations.Substring(text, index, 1));
-            index++;
+            actual.Add((StringOperations.Length(text), StringOperations.Substring(text, i, 1)));
         }
 
-        Assert.Equal(string.Empty, StringOperations.Substring(text, index, 0));
-        Assert.Throws<RuntimeException>(() => StringOperations.Substring(text, index, 1));
+        Assert.Equal(expected, actual);
+    }
+
+    public static TheoryData<string, int, int, string> GetSubstringsData()
+    {
+        string text = GetTextWithSeveralIndexBlocks();
+
+        return new TheoryData<string, int, int, string>
+        {
+            { text, 63, 130, string.Concat(Enumerable.Repeat("🙂a", 65)) },
+            { text, 193, 1, "𐐀" },
+            { RepeatPattern("Я界é"), 4096, 0, string.Empty },
+            { RepeatPattern("🙂Я𐐀🙂"), 4096, 0, string.Empty },
+        };
+    }
+
+    public static TheoryData<string, int, int> GetInvalidRangesData()
+    {
+        return new TheoryData<string, int, int>
+        {
+            { GetTextWithSeveralIndexBlocks(), 193, int.MaxValue },
+            { RepeatPattern("Я界é"), 4096, 1 },
+            { RepeatPattern("🙂Я𐐀🙂"), 4096, 1 },
+        };
     }
 
     public static TheoryData<string> GetIndexingPatternsData()
@@ -45,5 +82,15 @@ public class StringOperationsTest
             "Я界é",
             "🙂Я𐐀🙂",
         };
+    }
+
+    private static string GetTextWithSeveralIndexBlocks()
+    {
+        return new string('я', 63) + string.Concat(Enumerable.Repeat("🙂a", 65)) + "𐐀";
+    }
+
+    private static string RepeatPattern(string pattern)
+    {
+        return string.Concat(Enumerable.Repeat(pattern, 1024));
     }
 }
