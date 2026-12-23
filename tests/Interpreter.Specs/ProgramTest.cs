@@ -87,9 +87,7 @@ public sealed class ProgramTest : IDisposable
     }
 
     [Theory]
-    [InlineData("readStr")]
-    [InlineData("readInt")]
-    [InlineData("readFloat")]
+    [MemberData(nameof(GetReadFunctionsData))]
     public void Ctrl_z_on_its_own_line_ends_input(string function)
     {
         File.WriteAllText(sourcePath, $"println({function}());");
@@ -98,6 +96,16 @@ public sealed class ProgramTest : IDisposable
         Assert.Equal(1, Program.Run([sourcePath]));
         Assert.Empty(output.ToString());
         Assert.Equal("Ошибка выполнения: ввод закончился" + Environment.NewLine, error.ToString());
+    }
+
+    public static TheoryData<string> GetReadFunctionsData()
+    {
+        return new TheoryData<string>
+        {
+            "readStr",
+            "readInt",
+            "readFloat",
+        };
     }
 
     [Fact]
@@ -111,8 +119,7 @@ public sealed class ProgramTest : IDisposable
     }
 
     [Theory]
-    [InlineData("1;", 0)]
-    [InlineData("1 / 0;", 1)]
+    [MemberData(nameof(GetEncodingRestorationData))]
     public void Main_restores_both_encodings(string code, int expectedExitCode)
     {
         File.WriteAllText(sourcePath, code);
@@ -133,6 +140,15 @@ public sealed class ProgramTest : IDisposable
             Console.InputEncoding = inputEncoding;
             Console.OutputEncoding = outputEncoding;
         }
+    }
+
+    public static TheoryData<string, int> GetEncodingRestorationData()
+    {
+        return new TheoryData<string, int>
+        {
+            { "1;", 0 },
+            { "1 / 0;", 1 },
+        };
     }
 
     [Fact]
