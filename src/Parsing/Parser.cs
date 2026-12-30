@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Ast;
 using Ast.Declarations;
 using Ast.Expressions;
@@ -15,6 +17,7 @@ namespace Parsing;
 public class Parser
 {
     private readonly Lexer lexer;
+    private readonly Dictionary<string, DataType> typeAliases = new(StringComparer.Ordinal);
     private Token current;
 
     /// <summary>
@@ -31,7 +34,7 @@ public class Parser
     /// <summary>
     ///  Разбирает программу.
     ///  program = { top_level_item } ;
-    ///  top_level_item = function_declaration | statement ;
+    ///  top_level_item = array_alias | function_declaration | statement ;
     /// </summary>
     /// <exception cref="LexicalException">При лексической ошибке.</exception>
     /// <exception cref="SyntaxException">При синтаксической ошибке.</exception>
@@ -46,6 +49,10 @@ public class Parser
             if (current.Type == TokenType.Fn)
             {
                 functions.Add(ParseFunctionDeclaration());
+            }
+            else if (current.Type == TokenType.Type)
+            {
+                ParseArrayAlias();
             }
             else
             {
@@ -110,15 +117,58 @@ public class Parser
     }
 
     /// <summary>
-    ///  type = "int" | "float" | "bool" ;
+    ///  array_alias = "type" , identifier , "=" , scalar_type , "[" , "]" , ";" ;
+    /// </summary>
+    private void ParseArrayAlias()
+    {
+        Advance();
+        Token nameToken = current;
+        string name = ExpectIdentifier("имя типа");
+        Expect(TokenType.Assign, "=");
+        DataType elementType = ParseScalarType();
+        Expect(TokenType.OpenBracket, "[");
+        Expect(TokenType.CloseBracket, "]");
+        Expect(TokenType.Semicolon, ";");
+
+        if (!typeAliases.TryAdd(name, ArrayTypes.Of(elementType)!.Value))
+        {
+            throw new SyntaxException($"тип '{name}' уже объявлен", nameToken.Line, nameToken.Column);
+        }
+    }
+
+    /// <summary>
+    ///  type = scalar_type , [ "[" , "]" ] | identifier ;
     /// </summary>
     private DataType ParseType()
+    {
+        if (current.Type == TokenType.Identifier && typeAliases.TryGetValue(current.Value!.ToString(), out DataType alias))
+        {
+            Advance();
+            return alias;
+        }
+
+        DataType type = ParseScalarType();
+        if (current.Type != TokenType.OpenBracket)
+        {
+            return type;
+        }
+
+        Advance();
+        Expect(TokenType.CloseBracket, "]");
+        return ArrayTypes.Of(type)!.Value;
+    }
+
+    /// <summary>
+    ///  scalar_type = "int" | "float" | "bool" | "str" ;
+    /// </summary>
+    private DataType ParseScalarType()
     {
         DataType type = current.Type switch
         {
             TokenType.Int => DataType.Int,
             TokenType.Float => DataType.Float,
             TokenType.Bool => DataType.Bool,
+            TokenType.Str => DataType.Str,
             _ => throw UnexpectedToken("имя типа"),
         };
         Advance();
@@ -177,6 +227,7 @@ public class Parser
     /// </summary>
     private IfStatement ParseIfStatement()
     {
+        CheckNesting();
         Expect(TokenType.If, "if");
         Expression condition = ParseCondition();
         BlockStatement thenBranch = ParseBlock();
@@ -288,6 +339,7 @@ public class Parser
     /// </summary>
     private BlockStatement ParseBlock()
     {
+        CheckNesting();
         Expect(TokenType.OpenBrace, "{");
         List<Statement> statements = [];
         while (current.Type is not (TokenType.CloseBrace or TokenType.EndOfFile))
@@ -321,25 +373,28 @@ public class Parser
 
     /// <summary>
     ///  assignment_expression = logical_or_expression , [ "=" , assignment_expression ] ;
-    ///  Левым операндом присваивания может быть только имя переменной.
+    ///  Левым операндом присваивания может быть только переменная или элемент массива.
     /// </summary>
     private Expression ParseAssignmentExpression()
     {
+        CheckNesting();
         Expression left = ParseLogicalOrExpression();
         if (current.Type != TokenType.Assign)
         {
             return left;
         }
 
-        if (left is not VariableAccessExpression variable)
+        if (left is not (VariableAccessExpression or IndexExpression))
         {
-            throw new SyntaxException("слева от '=' ожидалось имя переменной", current.Line, current.Column);
+            throw new SyntaxException("слева от '=' ожидалась переменная или элемент массива", current.Line, current.Column);
         }
 
         Advance();
         Expression value = ParseAssignmentExpression();
 
-        return new AssignmentExpression(variable.Name, value);
+        return left is IndexExpression element
+            ? new ElementAssignmentExpression(element, value)
+            : new AssignmentExpression(((VariableAccessExpression)left).Name, value);
     }
 
     /// <summary>
@@ -354,7 +409,7 @@ public class Parser
     }
 
     /// <summary>
-    ///  logical_and_expression = equality_expression , { "&&" , equality_expression } ;
+    ///  logical_and_expression = equality_expression , { "&amp;&amp;" , equality_expression } ;
     /// </summary>
     private Expression ParseLogicalAndExpression()
     {
@@ -452,10 +507,11 @@ public class Parser
     }
 
     /// <summary>
-    ///  unary_expression = ( "-" | "!" ) , unary_expression | primary_expression ;
+    ///  unary_expression = ( "-" | "!" ) , unary_expression | postfix_expression ;
     /// </summary>
     private Expression ParseUnaryExpression()
     {
+        CheckNesting();
         UnaryOperation? operation = current.Type switch
         {
             TokenType.Minus => UnaryOperation.Minus,
@@ -469,12 +525,30 @@ public class Parser
             return new UnaryOperationExpression(unaryOperation, ParseUnaryExpression());
         }
 
-        return ParsePrimaryExpression();
+        return ParsePostfixExpression();
     }
 
     /// <summary>
-    ///  primary_expression = integer_literal | float_literal | "true" | "false"
-    ///                     | identifier , [ call_arguments ] | "(" , expression , ")" ;
+    ///  postfix_expression = primary_expression , { "[" , expression , "]" } ;
+    /// </summary>
+    private Expression ParsePostfixExpression()
+    {
+        Expression target = ParsePrimaryExpression();
+        while (current.Type == TokenType.OpenBracket)
+        {
+            Advance();
+            Expression index = ParseExpression();
+            Expect(TokenType.CloseBracket, "]");
+            target = new IndexExpression(target, index);
+        }
+
+        return target;
+    }
+
+    /// <summary>
+    ///  array_literal = "[" , expression_list , "]" | scalar_type , "[" , "]" ;
+    ///  primary_expression = integer_literal | float_literal | string_literal | "true" | "false"
+    ///                     | array_literal | identifier , [ call_arguments ] | "(" , expression , ")" ;
     /// </summary>
     private Expression ParsePrimaryExpression()
     {
@@ -495,6 +569,23 @@ public class Parser
                 Advance();
                 return new LiteralExpression(isTrue);
 
+            case TokenType.StringLiteral:
+                string text = current.Value!.ToString();
+                Advance();
+                return new LiteralExpression(text);
+
+            case TokenType.OpenBracket:
+                Advance();
+                List<Expression> elements = ParseExpressionList();
+                Expect(TokenType.CloseBracket, "]");
+                return new ArrayExpression(elements);
+
+            case TokenType.Int or TokenType.Float or TokenType.Bool or TokenType.Str:
+                DataType elementType = ParseScalarType();
+                Expect(TokenType.OpenBracket, "[");
+                Expect(TokenType.CloseBracket, "]");
+                return new ArrayExpression([], elementType);
+
             case TokenType.Identifier:
                 string name = current.Value!.ToString();
                 Advance();
@@ -514,30 +605,43 @@ public class Parser
     }
 
     /// <summary>
-    ///  call_arguments = "(" , [ argument_list ] , ")" ;
+    ///  call_arguments = "(" , [ expression_list ] , ")" ;
     /// </summary>
     private List<Expression> ParseCallArguments()
     {
         Expect(TokenType.OpenParenthesis, "(");
-        List<Expression> arguments = current.Type == TokenType.CloseParenthesis ? [] : ParseArgumentList();
+        List<Expression> arguments = current.Type == TokenType.CloseParenthesis ? [] : ParseExpressionList();
         Expect(TokenType.CloseParenthesis, ")");
 
         return arguments;
     }
 
     /// <summary>
-    ///  argument_list = expression , { "," , expression } ;
+    ///  expression_list = expression , { "," , expression } ;
     /// </summary>
-    private List<Expression> ParseArgumentList()
+    private List<Expression> ParseExpressionList()
     {
-        List<Expression> arguments = [ParseExpression()];
+        List<Expression> expressions = [ParseExpression()];
         while (current.Type == TokenType.Comma)
         {
             Advance();
-            arguments.Add(ParseExpression());
+            expressions.Add(ParseExpression());
         }
 
-        return arguments;
+        return expressions;
+    }
+
+    /// <summary>
+    ///  Проверяет, что стека хватает для разбора вложенной конструкции.
+    ///  Вызывается в каждом методе, через который проходит рекурсия правил грамматики.
+    /// </summary>
+    /// <exception cref="SyntaxException">Если вложенность слишком глубокая.</exception>
+    private void CheckNesting()
+    {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            throw new SyntaxException("слишком глубокая вложенность", current.Line, current.Column);
+        }
     }
 
     /// <summary>

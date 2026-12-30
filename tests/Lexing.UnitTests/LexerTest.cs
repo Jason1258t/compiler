@@ -239,6 +239,7 @@ public class LexerTest
             { "return", TokenType.Return },
             { "str", TokenType.Str },
             { "struct", TokenType.Struct },
+            { "type", TokenType.Type },
             { "true", TokenType.True },
             { "while", TokenType.While },
         };
@@ -503,6 +504,7 @@ public class LexerTest
             // Буквы не из английского алфавита.
             { "переменная", 1, 1, "недопустимый символ 'п'" },
             { "abc€", 1, 4, "недопустимый символ '€'" },
+            { "x 🙂", 1, 3, "недопустимый символ '🙂'" },
 
             // Пробельные символы, не входящие в список допустимых.
             { "a\vb", 1, 2, "недопустимый символ '\v'" },

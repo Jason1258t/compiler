@@ -384,6 +384,75 @@
             | 2147483647 | 1     |
             | 2147483646 | 0     |
 
+    Шаблон сценария: SieveOfEratosthenes — простые числа до <n>
+        Пусть дана программа:
+        """
+        // Читает натуральное число N и печатает через пробел все простые числа, не превышающие N.
+        type Flags = bool[];
+
+        fn findPrimes(n: int): int[] {
+            // Элемент с индексом i равен true, пока число i не вычеркнуто из решета.
+            let isPrime: Flags = newArray(n + 1, true);
+
+            // Составное число, не превышающее N, имеет простой делитель не больше квадратного корня из N.
+            for (let p: int = 2; p <= n / p; p = p + 1) {
+                if (isPrime[p]) {
+                    // Кратные меньше p * p уже вычеркнуты при обработке меньших простых чисел.
+                    for (let multiple: int = p * p; multiple <= n; multiple = multiple + p) {
+                        isPrime[multiple] = false;
+                    }
+                }
+            }
+
+            let count: int = 0;
+            for (let i: int = 2; i <= n; i = i + 1) {
+                if (isPrime[i]) {
+                    count = count + 1;
+                }
+            }
+
+            let primes: int[] = newArray(count, 0);
+            let next: int = 0;
+            for (let i: int = 2; i <= n; i = i + 1) {
+                if (isPrime[i]) {
+                    primes[next] = i;
+                    next = next + 1;
+                }
+            }
+            return primes;
+        }
+
+        fn join(numbers: int[], separator: str): str {
+            let result: str = "";
+            for (let i: int = 0; i < len(numbers); i = i + 1) {
+                if (i > 0) {
+                    result = result + separator;
+                }
+                result = result + toStr(numbers[i]);
+            }
+            return result;
+        }
+
+        println(join(findPrimes(readInt()), " "));
+        """
+        И дан ввод:
+        """
+        <n>
+        """
+        Когда я запускаю программу
+        Тогда я увижу строки:
+        """
+        <простые>
+        """
+
+        Примеры:
+            | n   | простые                                                                |
+            | 2   | 2                                                                      |
+            | 11  | 2 3 5 7 11                                                             |
+            | 25  | 2 3 5 7 11 13 17 19 23                                                 |
+            | 30  | 2 3 5 7 11 13 17 19 23 29                                              |
+            | 100 | 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97 |
+
     Шаблон сценария: GCD — наибольший общий делитель чисел <a> и <b>
         Пусть дана программа:
         """

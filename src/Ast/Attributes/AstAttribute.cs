@@ -12,6 +12,9 @@ public struct AstAttribute<T>
     private T value;
     private bool isInitialized;
 
+    /// <summary>
+    ///  Возвращает вычисленное значение атрибута.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение атрибута ещё не записано.</exception>
     public readonly T Get([CallerMemberName] string? attributeName = null)
     {
@@ -23,6 +26,9 @@ public struct AstAttribute<T>
         return value;
     }
 
+    /// <summary>
+    ///  Записывает результат вычисления атрибута.
+    /// </summary>
     /// <exception cref="InvalidOperationException">Если значение атрибута уже записано.</exception>
     public void Set(T newValue, [CallerMemberName] string? attributeName = null)
     {

@@ -86,6 +86,11 @@ public enum TokenType
     Struct,
 
     /// <summary>
+    ///  Ключевое слово <c>type</c> — объявление псевдонима типа.
+    /// </summary>
+    Type,
+
+    /// <summary>
     ///  Ключевое слово <c>while</c>.
     /// </summary>
     While,
@@ -126,22 +131,22 @@ public enum TokenType
     NotEqual,
 
     /// <summary>
-    ///  Оператор <c><</c>.
+    ///  Оператор <c>&lt;</c>.
     /// </summary>
     Less,
 
     /// <summary>
-    ///  Оператор <c><=</c>.
+    ///  Оператор <c>&lt;=</c>.
     /// </summary>
     LessOrEqual,
 
     /// <summary>
-    ///  Оператор <c>></c>.
+    ///  Оператор <c>&gt;</c>.
     /// </summary>
     Greater,
 
     /// <summary>
-    ///  Оператор <c>>=</c>.
+    ///  Оператор <c>&gt;=</c>.
     /// </summary>
     GreaterOrEqual,
 

@@ -79,6 +79,19 @@ public static class SemanticErrors
             + $"{DataTypeNames.Of(leftType)} и {DataTypeNames.Of(rightType)}";
     }
 
+    public static string NonScalarArrayElement()
+    {
+        return "элементы массива должны иметь скалярный тип";
+    }
+
+    /// <summary>
+    ///  Сообщение об индексации значения, которое не является массивом.
+    /// </summary>
+    public static string NotIndexable(DataType targetType)
+    {
+        return $"индексация требует массив, получено значение типа {DataTypeNames.Of(targetType)}";
+    }
+
     /// <summary>
     ///  Сообщение о вызове встроенной функции, ни один вариант которой не подходит к типам аргументов.
     /// </summary>
@@ -108,6 +121,11 @@ public static class SemanticErrors
     public static string OutsideLoop(string statementName)
     {
         return $"инструкция {statementName} допускается только внутри цикла";
+    }
+
+    public static string NestingTooDeep()
+    {
+        return "слишком глубокая вложенность";
     }
 
     private static string FormatArgumentCount(string functionName, string expected, int actual)

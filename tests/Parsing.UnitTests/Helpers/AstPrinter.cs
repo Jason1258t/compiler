@@ -31,10 +31,40 @@ public sealed class AstPrinter : IAstVisitor
     {
         text.Append(expression.Value switch
         {
+            string value => System.Text.Json.JsonSerializer.Serialize(value),
             bool flag => flag ? "true" : "false",
             double number => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
             object value => value,
         });
+    }
+
+    public void Visit(ArrayExpression expression)
+    {
+        if (expression.ExplicitElementType is DataType elementType)
+        {
+            text.Append(DataTypeNames.Of(elementType));
+        }
+
+        text.Append('[');
+        for (int i = 0; i < expression.Elements.Count; i++)
+        {
+            if (i > 0)
+            {
+                text.Append(", ");
+            }
+
+            expression.Elements[i].Accept(this);
+        }
+
+        text.Append(']');
+    }
+
+    public void Visit(IndexExpression expression)
+    {
+        expression.Target.Accept(this);
+        text.Append('[');
+        expression.Index.Accept(this);
+        text.Append(']');
     }
 
     public void Visit(VariableAccessExpression expression)
@@ -45,6 +75,15 @@ public sealed class AstPrinter : IAstVisitor
     public void Visit(AssignmentExpression expression)
     {
         text.Append('(').Append(expression.VariableName).Append(" = ");
+        expression.Value.Accept(this);
+        text.Append(')');
+    }
+
+    public void Visit(ElementAssignmentExpression expression)
+    {
+        text.Append('(');
+        expression.Element.Accept(this);
+        text.Append(" = ");
         expression.Value.Accept(this);
         text.Append(')');
     }

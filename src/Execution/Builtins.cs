@@ -25,8 +25,14 @@ public class Builtins
             { BuiltinFunctions.Abs, arguments => Abs(arguments[0]) },
             { BuiltinFunctions.Min, Min },
             { BuiltinFunctions.Max, Max },
-            { BuiltinFunctions.ToFloat, arguments => Value.FromFloat(arguments[0].AsInt()) },
-            { BuiltinFunctions.ToInt, arguments => Value.FromInt(FloatArithmetic.Truncate(arguments[0].AsFloat())) },
+            { BuiltinFunctions.ToFloat, arguments => ToFloat(arguments[0]) },
+            { BuiltinFunctions.ToInt, arguments => ToInt(arguments[0]) },
+            { BuiltinFunctions.ToStr, arguments => Value.FromString(arguments[0].ToString()) },
+            { BuiltinFunctions.ReadStr, arguments => Value.FromString(ReadLine()) },
+            { BuiltinFunctions.Length, arguments => Length(arguments[0]) },
+            { BuiltinFunctions.Slice, Slice },
+            { BuiltinFunctions.NewArray, NewArray },
+            { BuiltinFunctions.Substring, Substring },
         };
     }
 
@@ -92,7 +98,11 @@ public class Builtins
 
     private Value? ReadInt(IReadOnlyList<Value> arguments)
     {
-        string line = ReadLine();
+        return ParseInt(ReadLine());
+    }
+
+    private static Value ParseInt(string line)
+    {
         if (!int.TryParse(line.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
         {
             throw new RuntimeException($"строка \"{line}\" не является целым числом");
@@ -103,7 +113,11 @@ public class Builtins
 
     private Value? ReadFloat(IReadOnlyList<Value> arguments)
     {
-        string line = ReadLine();
+        return ParseFloat(ReadLine());
+    }
+
+    private static Value ParseFloat(string line)
+    {
         if (!double.TryParse(line.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
             || !double.IsFinite(value))
         {
@@ -111,6 +125,41 @@ public class Builtins
         }
 
         return Value.FromFloat(value);
+    }
+
+    private static Value Length(Value value)
+    {
+        return Value.FromInt(value.Type == DataType.Str ? StringOperations.Length(value.AsString()) : value.AsArray().Length);
+    }
+
+    private static Value? Slice(IReadOnlyList<Value> arguments)
+    {
+        Value source = arguments[0];
+        Value[] items = ArrayOperations.Slice(source.AsArray(), arguments[1].AsInt(), arguments[2].AsInt());
+        return Value.FromArray(source.Type, items);
+    }
+
+    private static Value? NewArray(IReadOnlyList<Value> arguments)
+    {
+        Value value = arguments[1];
+        return Value.FromArray(ArrayTypes.Of(value.Type)!.Value, ArrayOperations.Create(arguments[0].AsInt(), value));
+    }
+
+    private static Value? Substring(IReadOnlyList<Value> arguments)
+    {
+        return Value.FromString(StringOperations.Substring(arguments[0].AsString(), arguments[1].AsInt(), arguments[2].AsInt()));
+    }
+
+    private static Value ToInt(Value value)
+    {
+        return value.Type == DataType.Str
+            ? ParseInt(value.AsString())
+            : Value.FromInt(FloatArithmetic.Truncate(value.AsFloat()));
+    }
+
+    private static Value ToFloat(Value value)
+    {
+        return value.Type == DataType.Str ? ParseFloat(value.AsString()) : Value.FromFloat(value.AsInt());
     }
 
     private string ReadLine()

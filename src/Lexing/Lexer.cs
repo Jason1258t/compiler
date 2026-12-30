@@ -26,6 +26,7 @@ public class Lexer
         { "str", TokenType.Str },
         { "struct", TokenType.Struct },
         { "true", TokenType.True },
+        { "type", TokenType.Type },
         { "while", TokenType.While },
     };
 
@@ -348,6 +349,7 @@ public class Lexer
             ',' => (TokenType.Comma, 1),
             ';' => (TokenType.Semicolon, 1),
             ':' => (TokenType.Colon, 1),
+            _ when char.IsSurrogatePair(c, next) => throw new LexicalException($"недопустимый символ '{c}{next}'", line, column),
             _ => throw new LexicalException($"недопустимый символ '{c}'", line, column),
         };
 

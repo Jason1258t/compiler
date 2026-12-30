@@ -23,6 +23,12 @@ public sealed class LiteralExpression : Expression
         Value = value;
     }
 
+    public LiteralExpression(string value)
+    {
+        Type = DataType.Str;
+        Value = value;
+    }
+
     /// <summary>
     ///  Тип литерала.
     /// </summary>
@@ -30,7 +36,7 @@ public sealed class LiteralExpression : Expression
 
     /// <summary>
     ///  Значение литерала: <see cref="int"/> для <see cref="DataType.Int"/>, <see cref="double"/> для <see cref="DataType.Float"/>,
-    ///  <see cref="bool"/> для <see cref="DataType.Bool"/>.
+    ///  <see cref="bool"/> для <see cref="DataType.Bool"/>, <see cref="string"/> для <see cref="DataType.Str"/>.
     /// </summary>
     public object Value { get; }
 

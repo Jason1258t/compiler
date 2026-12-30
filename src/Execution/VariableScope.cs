@@ -9,6 +9,9 @@ internal sealed class VariableScope
     private readonly VariableScope? parent;
     private readonly Dictionary<string, Value> variables = [];
 
+    /// <summary>
+    ///  Создаёт область видимости переменных для выполнения программы.
+    /// </summary>
     /// <param name="parent">Внешняя область видимости либо <c>null</c> для самой внешней области.</param>
     public VariableScope(VariableScope? parent)
     {
